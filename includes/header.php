@@ -28,7 +28,7 @@ $svg_logout = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" vi
     <!-- Logo / Marca -->
     <a href="<?= pagina_inicio() ?>" class="imp-brand">
         <span class="imp-brand-logo"><img src="assets/img/logo.png" alt="Logo Imperio Cierres"></span>
-        <span class="imp-brand-text">Imperio<span>.</span></span>
+        <span class="imp-brand-text">Imperio</span>
     </a>
 
     <!-- Menú (escritorio) -->
@@ -60,7 +60,7 @@ $svg_logout = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" vi
         <div class="imp-drawer-head">
             <div class="imp-brand">
                 <span class="imp-brand-logo"><img src="assets/img/logo.png" alt="Logo Imperio Cierres"></span>
-                <span class="imp-brand-text">Imperio<span>.</span></span>
+                <span class="imp-brand-text">Imperio</span>
             </div>
             <button class="imp-drawer-close" id="mobileNavClose" aria-label="Cerrar menú">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>

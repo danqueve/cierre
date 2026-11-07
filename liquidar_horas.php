@@ -53,7 +53,7 @@ $dias_off = ['LUNES' => 0, 'MARTES' => 1, 'MIERCOLES' => 2, 'JUEVES' => 3, 'VIER
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" type="image/png" href="assets/img/logo.png">
     <title>Liquidación Horas - <?= e($cierre['zona']) ?></title>
-    <link rel="stylesheet" href="assets/css/organic.css">
+    <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -100,7 +100,7 @@ $dias_off = ['LUNES' => 0, 'MARTES' => 1, 'MIERCOLES' => 2, 'JUEVES' => 3, 'VIER
 
                     <div class="sheet-head">
                         <img class="sheet-logo" src="assets/img/logo.png" alt="Imperio">
-                        <div class="sheet-brand"><b>Imperio<span>.</span></b><small>Sistema de gestión</small></div>
+                        <div class="sheet-brand"><b>Imperio</b><small>Sistema de gestión</small></div>
                         <span class="tag tag-accent-2" style="font-size:12px; padding:6px 12px;">Semana del <?= date('d/m/Y', strtotime($cierre['fecha_inicio'])) ?></span>
                     </div>
 
@@ -146,7 +146,7 @@ $dias_off = ['LUNES' => 0, 'MARTES' => 1, 'MIERCOLES' => 2, 'JUEVES' => 3, 'VIER
                                     $fechaDia = date('d/m', strtotime("+$off days", strtotime($cierre['fecha_inicio'])));
                                 ?>
                                 <tr>
-                                    <td><strong><?= $dias_nom[$d['dia_semana']] ?? e($d['dia_semana']) ?></strong> <span style="color:var(--color-neutral-700);"><?= $fechaDia ?></span></td>
+                                    <td><strong><?= $dias_nom[$d['dia_semana']] ?? e($d['dia_semana']) ?></strong> <span class="muted"><?= $fechaDia ?></span></td>
                                     <td class="c"><?= $d['hora_entrada'] ? date('H:i', strtotime($d['hora_entrada'])) : '-' ?></td>
                                     <td class="c"><?= $d['hora_salida'] ? date('H:i', strtotime($d['hora_salida'])) : '-' ?></td>
                                     <td class="r total-col"><?= $horasStr ?></td>

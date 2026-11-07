@@ -10,7 +10,7 @@ $periodo = $meses[$mes_actual] . ' ' . $anio_actual;
     <div class="sheet compact">
         <div class="sheet-head">
             <img class="sheet-logo" src="assets/img/logo.png" alt="Imperio">
-            <div class="sheet-brand"><b>Imperio<span>.</span></b><small>Sistema de gestión</small></div>
+            <div class="sheet-brand"><b>Imperio</b><small>Sistema de gestión</small></div>
             <span class="tag tag-accent" style="font-size:12px; padding:6px 12px;"><?= e($periodo) ?></span>
         </div>
 

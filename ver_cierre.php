@@ -73,7 +73,7 @@ $dias_nom = ['LUNES' => 'Lunes', 'MARTES' => 'Martes', 'MIERCOLES' => 'Miércole
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" type="image/png" href="assets/img/logo.png">
     <title>Liquidación - <?= htmlspecialchars($cierre['zona']) ?></title>
-    <link rel="stylesheet" href="assets/css/organic.css">
+    <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script>window.addEventListener('load', function() { if (typeof lucide !== 'undefined') lucide.createIcons(); });</script>
@@ -101,7 +101,7 @@ $dias_nom = ['LUNES' => 'Lunes', 'MARTES' => 'Martes', 'MIERCOLES' => 'Miércole
 
                     <div class="sheet-head">
                         <img class="sheet-logo" src="assets/img/logo.png" alt="Imperio">
-                        <div class="sheet-brand"><b>Imperio<span>.</span></b><small>Sistema de gestión</small></div>
+                        <div class="sheet-brand"><b>Imperio</b><small>Sistema de gestión</small></div>
                         <span class="tag tag-accent" style="font-size:12px; padding:6px 12px;"><?= htmlspecialchars($cierre['zona']) ?></span>
                     </div>
 

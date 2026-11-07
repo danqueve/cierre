@@ -70,6 +70,9 @@ foreach ($items as $id => $it) {
     }
 }
 
+// Máximo diario dentro del mes: escala de las torres del calendario
+$max_fecha = 0;
+foreach ($por_fecha as $f => $v) if (substr($f, 0, 7) === $mes_key && $v > $max_fecha) $max_fecha = $v;
 $fmt_celda = fn($v) => $es_cob ? montoCorto($v) : formatHoras((int)$v);
 $fmt_total = fn($v) => formatCurrency($v);
 
@@ -174,7 +177,7 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $es_cob ? 'Historial de Cierres' : 'Historial de Horas' ?></title>
-    <link rel="stylesheet" href="assets/css/organic.css">
+    <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="assets/js/main.js" defer></script>
@@ -192,7 +195,7 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
             <div class="dialog-body">Esta acción es <strong>permanente</strong> y no se puede deshacer. Se eliminarán todos los detalles asociados a este cierre.</div>
             <div class="dialog-actions">
                 <button type="button" class="btn btn-secondary" style="min-height:44px;" onclick="closeModal()">Cancelar</button>
-                <a id="confirmDeleteBtn" href="#" class="btn btn-primary" style="min-height:44px;">Sí, eliminar</a>
+                <a id="confirmDeleteBtn" href="#" class="btn btn-danger" style="min-height:44px;">Sí, eliminar</a>
             </div>
         </div>
     </div>
@@ -220,7 +223,7 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
                         <a href="<?= $qs(['vista' => 'semanas']) ?>" class="seg-opt <?= $vista === 'semanas' ? 'on' : '' ?>">Semanas</a>
                     </div>
                     <?php if (!es_consulta()): ?>
-                    <a href="<?= $nueva_url ?>" class="btn btn-primary imp-btn-today" style="color:var(--color-text);">+ Nueva carga</a>
+                    <a href="<?= $nueva_url ?>" class="btn btn-primary imp-btn-today">Nueva carga</a>
                     <?php endif; ?>
                 </div>
             </div>
@@ -251,13 +254,6 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
                         <span id="search-count"></span>
                     </div>
 
-                    <!-- Búsqueda en vivo -->
-                    <div class="imp-search">
-                        <i data-lucide="search" style="width:16px; height:16px;"></i>
-                        <input type="search" id="searchInput" class="input on-bg" placeholder="Buscar por <?= $es_cob ? 'zona' : 'empleado' ?> o fecha (dd/mm)…" oninput="filterItems()">
-                        <span id="search-count"></span>
-                    </div>
-
                     <?php if ($vista === 'mes'): ?>
                         <div class="imp-cal-weeks">
                             <div class="imp-cal-dow"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
@@ -272,7 +268,10 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
                                         ?>
                                             <div class="imp-cal-day <?= $fuera ? 'out' : '' ?>">
                                                 <span class="imp-cal-num <?= $f === $hoy_str ? 'today' : '' ?>"><?= date('j', $ts) ?></span>
-                                                <?php if ($val > 0): ?><span class="imp-cal-amt"><?= e($fmt_celda($val)) ?></span><?php endif; ?>
+                                                <?php if ($val > 0): ?>
+                                                    <span class="imp-cal-amt"><?= e($fmt_celda($val)) ?></span>
+                                                    <span class="imp-cal-tower" style="--h:<?= $max_fecha > 0 ? round($val / $max_fecha * 100) : 0 ?>" aria-hidden="true"></span>
+                                                <?php endif; ?>
                                             </div>
                                         <?php endfor; ?>
                                     </div>
@@ -351,7 +350,7 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
                         <hr>
                         <div class="imp-sel-lines" id="selLineas"></div>
                         <div class="imp-sel-actions">
-                            <a id="selVer" href="#" target="_blank" class="btn btn-primary" style="color:var(--color-text);"></a>
+                            <a id="selVer" href="#" target="_blank" class="btn btn-primary"></a>
                             <a id="selEditar" href="#" class="btn imp-btn-ghost-dark" hidden>Editar</a>
                             <button type="button" id="selEliminar" class="btn imp-btn-danger-dark" hidden>Eliminar</button>
                         </div>
@@ -419,19 +418,6 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
             var q = document.getElementById('searchInput').value.toLowerCase().trim();
             var n = 0;
             document.querySelectorAll('[data-search]').forEach(function(el) {
-                var ok = !q || el.getAttribute('data-search').indexOf(q) !== -1;
-                el.classList.toggle('dim', !ok);
-                if (ok) n++;
-            });
-            document.getElementById('search-count').textContent = q ? n + (n === 1 ? ' resultado' : ' resultados') : '';
-        }
-
-        // --- Búsqueda en vivo (resalta los cierres que coinciden) ---
-        function filterItems() {
-            var q = document.getElementById('searchInput').value.toLowerCase().trim();
-            var els = document.querySelectorAll('[data-search]');
-            var n = 0;
-            els.forEach(function(el) {
                 var ok = !q || el.getAttribute('data-search').indexOf(q) !== -1;
                 el.classList.toggle('dim', !ok);
                 if (ok) n++;

@@ -98,7 +98,7 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestión de Usuarios - SGO</title>
-    <link rel="stylesheet" href="assets/css/organic.css">
+    <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="assets/js/main.js" defer></script>
@@ -148,7 +148,7 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-primary" style="min-height:44px; color:var(--color-text);">
+                    <button type="submit" class="btn btn-primary" style="min-height:44px;">
                         <i data-lucide="user-plus" style="width:16px; height:16px;"></i> Crear
                     </button>
                 </div>
@@ -213,7 +213,7 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
                         <input type="hidden" name="action" value="change_password">
                         <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
                         <input type="password" name="new_password" class="input on-light" placeholder="Nueva contraseña" minlength="4" required>
-                        <button type="submit" class="btn btn-primary imp-mini" style="color:var(--color-text);">
+                        <button type="submit" class="btn btn-primary imp-mini">
                             <i data-lucide="check" style="width:14px; height:14px;"></i> Guardar
                         </button>
                     </form>

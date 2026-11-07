@@ -16,7 +16,7 @@ $mostrar_comision = ($zona_filtro !== 'todas');
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" type="image/png" href="assets/img/logo.png">
     <title>Imprimir Reporte - <?= e($meses[$mes_actual]) ?> <?= $anio_actual ?></title>
-    <link rel="stylesheet" href="assets/css/organic.css">
+    <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>

@@ -84,7 +84,7 @@ $dias_short = ['LUNES' => 'Lu', 'MARTES' => 'Ma', 'MIERCOLES' => 'Mi', 'JUEVES' 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Cargar Cierre Semanal</title>
-    <link rel="stylesheet" href="assets/css/organic.css">
+    <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="assets/js/main.js" defer></script>
@@ -239,7 +239,7 @@ $dias_short = ['LUNES' => 'Lu', 'MARTES' => 'Ma', 'MIERCOLES' => 'Mi', 'JUEVES' 
                                        value="<?= date('Y-m-d', strtotime('monday this week')) ?>">
                             </div>
                             <div class="field" style="flex:0 1 150px;">
-                                <label for="porcentaje_comision" style="color:var(--color-accent-2-700); font-weight:700;">% de cobranza</label>
+                                <label for="porcentaje_comision" class="imp-label-strong">% de cobranza</label>
                                 <div class="imp-money sage"><i>%</i>
                                     <input type="number" id="porcentaje_comision" name="porcentaje_comision" step="0.01" min="0" max="100"
                                            inputmode="decimal" class="input" value="6" oninput="calcularTotales()">
@@ -335,10 +335,9 @@ $dias_short = ['LUNES' => 'Lu', 'MARTES' => 'Ma', 'MIERCOLES' => 'Mi', 'JUEVES' 
                                        oninput="calcularTotales()" placeholder="0.00">
                             </div>
                             <div class="field">
-                                <label style="color:var(--color-accent-700);">Gasto (monto)</label>
-                                <input type="number" step="0.01" name="dia_gasto_monto" class="input calculable"
-                                       oninput="calcularTotales()" placeholder="0.00"
-                                       style="background:var(--color-accent-100); color:var(--color-accent-800);">
+                                <label>Gasto (monto)</label>
+                                <input type="number" step="0.01" name="dia_gasto_monto" class="input gasto calculable"
+                                       oninput="calcularTotales()" placeholder="0.00">
                             </div>
                             <div class="field">
                                 <label>Concepto gasto</label>

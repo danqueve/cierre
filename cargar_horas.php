@@ -104,7 +104,7 @@ $emp_sel = $editando ? $cierre_edit['zona'] : $empleados[0];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Cargar Horarios</title>
-    <link rel="stylesheet" href="assets/css/organic.css">
+    <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="assets/js/main.js" defer></script>
@@ -274,7 +274,7 @@ $emp_sel = $editando ? $cierre_edit['zona'] : $empleados[0];
                                        value="<?= $editando ? e($cierre_edit['fecha_inicio']) : date('Y-m-d', strtotime('monday this week')) ?>">
                             </div>
                             <div class="field" style="flex:0 1 200px;">
-                                <label for="valor_hora" style="color:var(--color-accent-2-700); font-weight:700;">Valor hora</label>
+                                <label for="valor_hora" class="imp-label-strong">Valor hora</label>
                                 <div class="imp-money sage"><i>$</i>
                                     <input type="number" id="valor_hora" name="valor_hora" step="0.01" inputmode="decimal"
                                            class="input calculable" oninput="calcularHoras()" placeholder="0.00"

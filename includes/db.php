@@ -93,7 +93,8 @@ function formatCurrency($val): string {
  */
 function montoCorto($v): string {
     $v = (float)$v;
-    if ($v >= 1000000) return '$ ' . number_format($v / 1000000, 2, ',', '.') . ' M';
+    // Desde 999.500 se muestra en millones, para no caer en "$ 1.000 mil"
+    if ($v >= 999500) return '$ ' . number_format($v / 1000000, 2, ',', '.') . ' M';
     if ($v >= 1000)    return '$ ' . number_format($v / 1000, 0, ',', '.') . ' mil';
     return '$ ' . number_format($v, 0, ',', '.');
 }

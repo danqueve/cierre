@@ -15,7 +15,7 @@ $mostrar_comision = ($zona_filtro !== 'todas');   // columna opcional en el deta
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Reporte Mensual - <?= e($meses[$mes_actual]) ?> <?= $anio_actual ?></title>
-    <link rel="stylesheet" href="assets/css/organic.css">
+    <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script>window.addEventListener('load', function() { if (typeof lucide !== 'undefined') lucide.createIcons(); });</script>

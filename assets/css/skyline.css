@@ -1,0 +1,176 @@
+/* ════════════════════════════════════════════════════════════════════════
+   Imperio Cierres — sistema "Skyline Déco"
+   Tokens y componentes base. Se inspira en el rascacielos art déco del logo:
+   azul marino para la estructura, azul acero para las acciones, cromo para
+   los marcos, niebla de fondo y dorado SOLO para lo que más importa
+   (pestaña activa, mejor día, botón de guardar en paneles oscuros).
+   Esquinas rectas en todo. Títulos y montos en Big Shoulders Display,
+   texto en Red Hat Text.
+   ════════════════════════════════════════════════════════════════════════ */
+@import url('https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800;900&family=Red+Hat+Text:wght@400;500;700&display=swap');
+
+:root {
+  /* Estructura */
+  --sk-marino: #13203a;        /* header, paneles oscuros, texto principal */
+  --sk-marino-2: #1d2d4d;      /* cajas dentro de paneles oscuros */
+  --sk-marino-linea: #2c3b58;  /* separadores sobre marino */
+  /* Acción */
+  --sk-acero: #2f6db3;         /* botón principal, links, barras */
+  --sk-acero-hover: #245a96;
+  --sk-acero-claro: #c9daf0;   /* ventanas de las torres */
+  --sk-acero-100: #e3ecf7;
+  --sk-acero-200: #c3d6ee;
+  --sk-acero-300: #8fb3de;
+  /* Marcos y fondos */
+  --sk-cromo: #9aa8ba;         /* bordes de campos, marcos de paneles */
+  --sk-niebla: #e8edf3;        /* fondo de página */
+  --sk-niebla-2: #dbe4ef;      /* semana / fila seleccionada */
+  --sk-niebla-3: #f3f6f9;      /* celdas apagadas (domingo) */
+  --sk-borde: #d3dbe6;         /* separadores sobre blanco */
+  --sk-blanco: #ffffff;
+  /* Texto */
+  --sk-texto: #13203a;
+  --sk-texto-2: #3c4a63;       /* secundario sobre blanco y niebla (≥ 8:1) */
+  --sk-texto-claro: #c9d3e0;   /* secundario sobre marino */
+  /* Acentos con significado fijo */
+  --sk-oro: #e0a526;           /* lo más importante: activo, mejor día, guardar */
+  --sk-oro-hover: #f0b93c;
+  --sk-rojo: #9b2c34;          /* gastos, descuentos, eliminar (texto sobre blanco) */
+  --sk-rojo-barra: #b4363f;
+  --sk-rojo-claro: #fbeff0;
+  --sk-rojo-borde: #d79aa0;
+  --sk-rojo-osc: #f2b3b8;      /* gastos sobre marino */
+
+  --font-display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --font-body: "Red Hat Text", system-ui, sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --shadow-lg: 0 16px 40px rgba(19, 32, 58, .28);
+
+  /* Patrón de ventanas de las torres (fondo acero, ventanas claras) */
+  --sk-ventanas: repeating-linear-gradient(90deg, var(--sk-acero) 0 4px, transparent 4px 8px),
+                 repeating-linear-gradient(0deg, var(--sk-acero) 0 4px, var(--sk-acero-claro) 4px 8px);
+  --sk-ventanas-oro: repeating-linear-gradient(90deg, var(--sk-marino) 0 4px, transparent 4px 8px),
+                     repeating-linear-gradient(0deg, var(--sk-marino) 0 4px, var(--sk-oro) 4px 8px);
+
+  /* Alias de compatibilidad con el sistema anterior (no usar en código nuevo) */
+  --color-text: var(--sk-texto);
+  --color-bg: var(--sk-niebla);
+  --color-surface: var(--sk-blanco);
+  --color-accent: var(--sk-acero);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--sk-niebla); color: var(--sk-texto);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5; font-weight: 400;
+}
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display); font-weight: 800; line-height: 1.05;
+  letter-spacing: 0; margin: 0 0 var(--space-2);
+}
+h1 { font-size: 56px; font-weight: 900; }
+h2 { font-size: 34px; }
+h3 { font-size: 26px; }
+h4 { font-size: 20px; }
+p { margin: 0 0 var(--space-3); }
+a { color: var(--sk-acero); text-underline-offset: 3px; }
+a:hover { color: var(--sk-marino); }
+img { display: block; max-width: 100%; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--sk-oro); outline-offset: 2px; }
+::selection { background: var(--sk-acero-200); }
+.text-muted { color: var(--sk-texto-2); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* — botones — */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 0 16px; cursor: pointer; text-decoration: none;
+  font-family: var(--font-body); font-weight: 700; font-size: 15px; line-height: 1.2;
+  color: var(--sk-marino); background: transparent; border: 2px solid transparent; border-radius: 0;
+}
+.btn svg { display: block; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-primary { background: var(--sk-acero); border-color: var(--sk-acero); color: #fff; }
+.btn-primary:hover { background: var(--sk-acero-hover); border-color: var(--sk-acero-hover); color: #fff; }
+.btn-secondary { border-color: var(--sk-marino); color: var(--sk-marino); background: transparent; }
+.btn-secondary:hover { background: var(--sk-marino); color: #fff; }
+.btn-ghost { color: var(--sk-acero); padding-inline: var(--space-2); }
+.btn-ghost:hover { background: var(--sk-acero-100); }
+.btn-gold { background: var(--sk-oro); border-color: var(--sk-oro); color: var(--sk-marino); }
+.btn-gold:hover { background: var(--sk-oro-hover); border-color: var(--sk-oro-hover); color: var(--sk-marino); }
+.btn-danger { background: var(--sk-rojo); border-color: var(--sk-rojo); color: #fff; }
+.btn-danger:hover { background: #7f222a; border-color: #7f222a; color: #fff; }
+.btn-icon { width: 42px; padding: 0; }
+.btn-block { width: 100%; margin-top: var(--space-2); }
+
+/* — formularios — */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > label { font-size: 13px; font-weight: 700; color: var(--sk-texto-2); }
+.input {
+  width: 100%; min-height: 44px; padding: 0 12px; font: inherit; font-size: 16px;
+  color: var(--sk-texto); caret-color: var(--sk-acero);
+  background: var(--sk-blanco); border: 1px solid var(--sk-cromo); border-radius: 0;
+}
+.input:hover { border-color: var(--sk-marino); }
+.input:focus-visible { border-color: var(--sk-acero); box-shadow: 0 0 0 2px var(--sk-acero); outline: none; }
+.input::placeholder { color: #6b7890; }
+textarea.input { min-height: 90px; padding: 10px 12px; resize: vertical; }
+select.input { padding-right: 32px; }
+.radio { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 15px; }
+.radio input, .seg-opt input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+.radio .dot { width: 18px; height: 18px; flex: none; border: 2px solid var(--sk-marino); }
+.radio input:checked + .dot { background: var(--sk-marino); box-shadow: inset 0 0 0 3px #fff; }
+.radio input:focus-visible + .dot { outline: 2px solid var(--sk-oro); outline-offset: 2px; }
+
+/* — segmentado — */
+.seg { display: inline-flex; border: 2px solid var(--sk-marino); background: var(--sk-blanco); }
+.seg-opt {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px;
+  font-size: 14px; font-weight: 700; cursor: pointer; color: var(--sk-marino); text-decoration: none;
+}
+.seg-opt:has(input:checked), .seg-opt.on { background: var(--sk-marino); color: #fff; }
+.seg-opt:not(:has(input:checked)):not(.on):hover { background: var(--sk-niebla); }
+.seg-opt:has(input:focus-visible) { outline: 2px solid var(--sk-oro); outline-offset: 2px; }
+
+/* — etiquetas — */
+.tag {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px;
+  font-size: 14px; font-weight: 700; border-radius: 0;
+}
+.tag-accent, .tag-marino { background: var(--sk-marino); color: #fff; box-shadow: inset 0 -4px 0 var(--sk-oro); }
+.tag-accent-2, .tag-niebla { background: var(--sk-niebla); color: var(--sk-marino); }
+.tag-neutral { background: var(--sk-niebla); color: var(--sk-texto-2); }
+.tag-outline { border: 2px solid var(--sk-marino); color: var(--sk-marino); }
+
+/* — tablas — */
+.table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.table th { text-align: left; font-size: 13px; font-weight: 700; color: var(--sk-texto-2); padding: 8px; border-bottom: 2px solid var(--sk-marino); }
+.table td { padding: 8px; border-bottom: 1px solid var(--sk-borde); }
+
+/* — diálogo — */
+.dialog-backdrop {
+  position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; padding: var(--space-4);
+  background: rgba(19, 32, 58, .55);
+}
+.dialog {
+  width: min(440px, 100%); display: flex; flex-direction: column; gap: var(--space-3);
+  padding: 26px 28px; background: var(--sk-blanco); border-bottom: 6px solid var(--sk-rojo-barra);
+  box-shadow: var(--shadow-lg);
+}
+.dialog-title { font-family: var(--font-display); font-weight: 900; font-size: 32px; line-height: 1.05; }
+.dialog-body { font-size: 15px; line-height: 1.5; color: var(--sk-texto-2); }
+.dialog-body strong { color: var(--sk-texto); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
+
+[hidden] { display: none !important; }

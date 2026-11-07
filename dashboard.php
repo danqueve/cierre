@@ -124,7 +124,7 @@ $n_zonas    = count($dataZonas);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Dashboard - Cobranzas</title>
-    <link rel="stylesheet" href="assets/css/organic.css">
+    <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -219,7 +219,7 @@ $n_zonas    = count($dataZonas);
                 </section>
 
                 <!-- Distribución por zona -->
-                <section class="imp-chart-card">
+                <section class="imp-chart-card imp-directory">
                     <div class="imp-chart-head">
                         <h3>Distribución por zona</h3>
                         <?php if($n_zonas): ?><span class="imp-chart-meta"><?= $n_zonas ?> <?= $n_zonas === 1 ? 'zona con cobros' : 'zonas con cobros' ?></span><?php endif; ?>
