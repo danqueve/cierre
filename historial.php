@@ -14,6 +14,7 @@ $sql = "
     FROM cierres_semanales c
     LEFT JOIN detalles_diarios d ON c.id = d.cierre_id
     WHERE c.zona NOT IN ($placeholders)
+    " . (es_consulta() ? "AND IFNULL(c.valor_hora, 0) = 0" : "") . "
     ORDER BY c.fecha_inicio DESC, c.id
 ";
 $stmt = $pdo->prepare($sql);

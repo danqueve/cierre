@@ -28,6 +28,12 @@ if (!$cierre) {
     ");
 }
 
+// Usuario de consulta: solo liquidaciones de cobradores (no jornales ni empleados administrativos)
+if (es_consulta() && ((float)$cierre['valor_hora'] > 0 || in_array($cierre['zona'], ['Alejandro', 'Lourdes', 'Maxi'], true))) {
+    header("Location: historial.php");
+    exit;
+}
+
 // Obtener detalles ordenados por día
 $stmtDet = $pdo->prepare("
     SELECT * FROM detalles_diarios 

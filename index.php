@@ -3,7 +3,7 @@ require __DIR__ . '/includes/db.php';
 
 // Si ya está logueado, redirigir al dashboard
 if (isset($_SESSION['user_id'])) {
-    header("Location: dashboard.php");
+    header("Location: " . pagina_inicio());
     exit;
 }
 
@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['user_id'] = $user['id'];
         $_SESSION['username'] = $user['username'];
         $_SESSION['role'] = $user['rol'];
-        header("Location: dashboard.php");
+        header("Location: " . pagina_inicio());
         exit;
     } else {
         $error = "Credenciales incorrectas";

@@ -209,15 +209,19 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
                     <p><?= $es_cob ? 'Cobranzas registradas en el sistema.' : 'Registro de liquidaciones de jornales.' ?></p>
                 </div>
                 <div class="imp-weeknav">
+                    <?php if (!es_consulta()): ?>
                     <div class="seg imp-tabs">
                         <a href="historial.php" class="seg-opt <?= $es_cob ? 'on' : '' ?>">Cobranzas</a>
                         <a href="historial_horas.php" class="seg-opt <?= $es_cob ? '' : 'on' ?>">Jornales</a>
                     </div>
+                    <?php endif; ?>
                     <div class="seg imp-tabs">
                         <a href="<?= $qs(['vista' => 'mes']) ?>" class="seg-opt <?= $vista === 'mes' ? 'on' : '' ?>">Mes</a>
                         <a href="<?= $qs(['vista' => 'semanas']) ?>" class="seg-opt <?= $vista === 'semanas' ? 'on' : '' ?>">Semanas</a>
                     </div>
+                    <?php if (!es_consulta()): ?>
                     <a href="<?= $nueva_url ?>" class="btn btn-primary imp-btn-today" style="color:var(--color-text);">+ Nueva carga</a>
+                    <?php endif; ?>
                 </div>
             </div>
 

@@ -106,3 +106,28 @@ function formatHoras(int $min): string {
     $m = $min % 60;
     return $h . 'h' . ($m > 0 ? ' ' . $m . 'm' : '');
 }
+
+// ═══════════════════════════════════════════════════════
+//  ROLES Y ACCESO
+// ═══════════════════════════════════════════════════════
+const ROLES = [
+    'admin'      => 'Administrador',
+    'supervisor' => 'Supervisor',
+    'consulta'   => 'Solo liquidaciones',
+];
+
+/** Usuario de consulta: solo ve las liquidaciones de los cobradores. */
+function es_consulta(): bool {
+    return ($_SESSION['role'] ?? '') === 'consulta';
+}
+
+/** Página a la que va cada rol al entrar. */
+function pagina_inicio(): string {
+    return es_consulta() ? 'historial.php' : 'dashboard.php';
+}
+
+// Los usuarios de consulta solo pueden abrir estas páginas; el resto los devuelve al historial.
+if (es_consulta() && !in_array(basename($_SERVER['PHP_SELF'] ?? ''), ['historial.php', 'ver_cierre.php', 'index.php', 'logout.php'], true)) {
+    header('Location: historial.php');
+    exit;
+}

@@ -555,3 +555,6 @@ tr.sel .lbl { color: var(--color-accent-700); }
 .imp-search .input { flex: 1; }
 .imp-search #search-count { font-size: 13px; color: var(--color-neutral-700); white-space: nowrap; }
 .dim { opacity: .2; }
+
+/* Selector de rol en la tarjeta de usuario */
+.imp-role-select { width: auto; min-height: 36px !important; font-size: 13px; font-weight: 700; padding-right: 10px; }

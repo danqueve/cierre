@@ -23,7 +23,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $password = $_POST['password'];
         $rol = $_POST['rol'];
 
-        if (strlen($password) < 4) {
+        if (!isset(ROLES[$rol])) {
+            $mensaje = "Rol inválido.";
+            $msg_type = 'error';
+        } elseif (strlen($password) < 4) {
             $mensaje = "La contraseña debe tener al menos 4 caracteres.";
             $msg_type = 'error';
         } else {
@@ -48,6 +51,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // No permitir cambiar el rol del usuario logueado
         if ($uid === (int)$_SESSION['user_id']) {
             $mensaje = "No podés cambiar tu propio rol.";
+            $msg_type = 'error';
+        } elseif (!isset(ROLES[$newRole])) {
+            $mensaje = "Rol inválido.";
             $msg_type = 'error';
         } else {
             $pdo->prepare("UPDATE usuarios SET rol = ? WHERE id = ?")->execute([$newRole, $uid]);
@@ -137,8 +143,9 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
                     <div class="field" style="flex:1 1 180px;">
                         <label for="rol">Rol</label>
                         <select name="rol" id="rol" required class="input on-light">
-                            <option value="supervisor">Supervisor</option>
-                            <option value="admin">Administrador</option>
+                            <?php foreach (ROLES as $val => $lbl): ?>
+                                <option value="<?= $val ?>" <?= $val === 'supervisor' ? 'selected' : '' ?>><?= $lbl ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                     <button type="submit" class="btn btn-primary" style="min-height:44px; color:var(--color-text);">
@@ -156,13 +163,14 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
                 <?php foreach($users as $u):
                     $isSelf = ($u['id'] === (int)$_SESSION['user_id']);
                     $isAdmin = ($u['rol'] === 'admin');
+                    $tagRol = ['admin' => 'tag-accent', 'supervisor' => 'tag-accent-2', 'consulta' => 'tag-neutral'][$u['rol']] ?? 'tag-neutral';
                 ?>
                 <div class="imp-user-card">
                     <div class="imp-user-top">
                         <div class="imp-avatar imp-avatar-lg <?= $isAdmin ? '' : 'accent' ?>"><?= e(strtoupper(substr($u['username'], 0, 2))) ?></div>
                         <div class="imp-user-id">
                             <strong><?= e($u['username']) ?></strong>
-                            <span class="tag <?= $isAdmin ? 'tag-accent' : 'tag-accent-2' ?>"><?= $isAdmin ? 'Admin' : 'Supervisor' ?></span>
+                            <span class="tag <?= $tagRol ?>"><?= e(ROLES[$u['rol']] ?? $u['rol']) ?></span>
                         </div>
                         <?php if($isSelf): ?><span class="tag tag-neutral">Tú</span><?php endif; ?>
                     </div>
@@ -173,11 +181,12 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
                             <?= csrf_field() ?>
                             <input type="hidden" name="action" value="change_role">
                             <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
-                            <input type="hidden" name="new_role" value="<?= $isAdmin ? 'supervisor' : 'admin' ?>">
-                            <button type="submit" class="btn btn-secondary imp-mini" <?= $isSelf ? 'disabled title="No podés cambiar tu propio rol"' : '' ?>>
-                                <i data-lucide="repeat" style="width:14px; height:14px;"></i>
-                                <?= $isAdmin ? 'Hacer supervisor' : 'Hacer admin' ?>
-                            </button>
+                            <select name="new_role" class="input on-light imp-role-select" aria-label="Cambiar rol" onchange="this.form.submit()"
+                                    <?= $isSelf ? 'disabled title="No podés cambiar tu propio rol"' : '' ?>>
+                                <?php foreach (ROLES as $val => $lbl): ?>
+                                    <option value="<?= $val ?>" <?= $val === $u['rol'] ? 'selected' : '' ?>><?= $lbl ?></option>
+                                <?php endforeach; ?>
+                            </select>
                         </form>
 
                         <!-- Cambiar contraseña -->
