@@ -24,6 +24,7 @@ if ($zona_filtro === 'todas') {
             c.zona,
             COUNT(c.id) as cantidad_items,
             SUM(c.saldo_favor) as total_saldo_favor,
+            SUM(c.descuento_creditos) as total_retencion,
             SUM(x.ef) as total_efectivo,
             SUM(x.tr) as total_transferencia,
             SUM(x.gm) as total_gastos,
@@ -51,6 +52,7 @@ if ($zona_filtro === 'todas') {
             c.fecha_inicio as zona,
             1 as cantidad_items,
             c.saldo_favor as total_saldo_favor,
+            c.descuento_creditos as total_retencion,
             SUM(d.efectivo) as total_efectivo,
             SUM(d.transferencia) as total_transferencia,
             SUM(d.gasto_monto) as total_gastos,
@@ -76,12 +78,13 @@ $reporte = $stmt->fetchAll();
 $g_efectivo = 0; $g_transf = 0; $g_bruto = 0; 
 $g_comision = 0; $g_gastos = 0; $g_neto = 0;
 
-// Filas ya calculadas para la vista (bruto, comisión y neto = bruto − (comisión + saldo a favor))
+// Filas ya calculadas para la vista. Mismo neto que el "Total final" de cada
+// liquidación (ver_cierre.php): bruto − (comisión + saldo a favor) + retención de créditos.
 $filas = [];
 foreach ($reporte as $fila) {
     $bruto    = $fila['total_efectivo'] + $fila['total_transferencia'];
     $comision = (float)$fila['total_comision'];
-    $neto     = $bruto - ($comision + $fila['total_saldo_favor']);
+    $neto     = $bruto - ($comision + $fila['total_saldo_favor']) + $fila['total_retencion'];
 
     $g_efectivo += $fila['total_efectivo'];
     $g_transf   += $fila['total_transferencia'];

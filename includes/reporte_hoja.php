@@ -71,7 +71,7 @@ $periodo = $meses[$mes_actual] . ' ' . $anio_actual;
 
         <div class="sheet-foot sheet-foot-row">
             <span>Generado el <?= date('d/m/Y H:i') ?> por <?= e($_SESSION['username'] ?? 'Sistema') ?></span>
-            <span>Neto = bruto − (comisión + saldo a favor)</span>
+            <span>Neto = bruto − (comisión + saldo a favor) + retención de créditos</span>
         </div>
     </div>
 </div>
