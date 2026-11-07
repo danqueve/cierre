@@ -17,18 +17,25 @@ $zonas_lista = ['Zona Este', 'Zona Norte', 'Zona Sur', 'Zona 4a6', 'Zona Sgo', '
 // --- LÓGICA DE CONSULTA ---
 if ($zona_filtro === 'todas') {
     // MODO GENERAL: Resumen agrupado por ZONA
+    // Los días se suman primero por cierre, así el saldo a favor de cada cierre
+    // se cuenta una sola vez (antes se repetía por cada día cargado).
     $sql = "
-        SELECT 
+        SELECT
             c.zona,
-            COUNT(DISTINCT c.id) as cantidad_items,
+            COUNT(c.id) as cantidad_items,
             SUM(c.saldo_favor) as total_saldo_favor,
-            SUM(d.efectivo) as total_efectivo,
-            SUM(d.transferencia) as total_transferencia,
-            SUM(d.gasto_monto) as total_gastos,
-            SUM((d.efectivo + d.transferencia) * c.porcentaje_comision / 100) as total_comision
+            SUM(x.ef) as total_efectivo,
+            SUM(x.tr) as total_transferencia,
+            SUM(x.gm) as total_gastos,
+            SUM((x.ef + x.tr) * c.porcentaje_comision / 100) as total_comision
         FROM cierres_semanales c
-        JOIN detalles_diarios d ON c.id = d.cierre_id
+        JOIN (
+            SELECT cierre_id, SUM(efectivo) as ef, SUM(transferencia) as tr, SUM(gasto_monto) as gm
+            FROM detalles_diarios
+            GROUP BY cierre_id
+        ) x ON x.cierre_id = c.id
         WHERE MONTH(c.fecha_inicio) = ? AND YEAR(c.fecha_inicio) = ?
+          AND IFNULL(c.valor_hora, 0) = 0
         GROUP BY c.zona
         ORDER BY c.zona ASC
     ";
@@ -51,6 +58,7 @@ if ($zona_filtro === 'todas') {
         FROM cierres_semanales c
         JOIN detalles_diarios d ON c.id = d.cierre_id
         WHERE MONTH(c.fecha_inicio) = ? AND YEAR(c.fecha_inicio) = ? AND c.zona = ?
+          AND IFNULL(c.valor_hora, 0) = 0
         GROUP BY c.id
         ORDER BY c.fecha_inicio ASC
     ";

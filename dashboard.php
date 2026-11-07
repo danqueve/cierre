@@ -17,7 +17,7 @@ $stmt = $pdo->prepare("
         SUM(d.gasto_monto) as total_gastos
     FROM detalles_diarios d
     JOIN cierres_semanales c ON d.cierre_id = c.id
-    WHERE c.fecha_inicio = ?
+    WHERE c.fecha_inicio = ? AND IFNULL(c.valor_hora, 0) = 0
 ");
 $stmt->execute([$fecha_inicio_semana]);
 $totales = $stmt->fetch();
@@ -34,7 +34,7 @@ $stmtZona = $pdo->prepare("
         SUM(d.efectivo + d.transferencia) as total_zona
     FROM cierres_semanales c
     JOIN detalles_diarios d ON c.id = d.cierre_id
-    WHERE c.fecha_inicio = ?
+    WHERE c.fecha_inicio = ? AND IFNULL(c.valor_hora, 0) = 0
     GROUP BY c.zona
 ");
 $stmtZona->execute([$fecha_inicio_semana]);
@@ -47,7 +47,7 @@ $stmtDia = $pdo->prepare("
         SUM(d.efectivo + d.transferencia) as total_dia
     FROM detalles_diarios d
     JOIN cierres_semanales c ON d.cierre_id = c.id
-    WHERE c.fecha_inicio = ?
+    WHERE c.fecha_inicio = ? AND IFNULL(c.valor_hora, 0) = 0
     GROUP BY d.dia_semana
     ORDER BY FIELD(d.dia_semana, 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO')
 ");
@@ -61,7 +61,7 @@ $stmtPrev = $pdo->prepare("
     SELECT SUM(d.efectivo + d.transferencia) as total_prev
     FROM detalles_diarios d
     JOIN cierres_semanales c ON d.cierre_id = c.id
-    WHERE c.fecha_inicio = ?
+    WHERE c.fecha_inicio = ? AND IFNULL(c.valor_hora, 0) = 0
 ");
 $stmtPrev->execute([$fecha_inicio_semana_prev]);
 $total_prev = $stmtPrev->fetchColumn() ?: 0;
