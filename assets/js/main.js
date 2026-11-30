@@ -1,12 +1,16 @@
 /**
  * main.js - System-wide Interactions
- * Handles Toasts, Form Validation, and Loading States.
+ * Handles Toasts, Confirmations, Form Validation, and Loading States.
+ *
+ * Seguridad: los mensajes se arman con textContent (nunca con innerHTML) y los datos
+ * del servidor llegan como atributos data-* escapados, sin JavaScript en línea.
  */
 
 // --- 1. TOAST NOTIFICATIONS ---
 window.showToast = function(message, type = 'success') {
+    const kind = ['success', 'error', 'info'].includes(type) ? type : 'info';
     let container = document.getElementById('toast-container');
-    
+
     // Create container if it doesn't exist
     if (!container) {
         container = document.createElement('div');
@@ -15,24 +19,36 @@ window.showToast = function(message, type = 'success') {
         document.body.appendChild(container); // Append to body to ensure it's on top
     }
 
-    const toast = document.createElement('div');
-    toast.className = `toast toast-${type}`;
-    
-    // Icons based on type
+    // Icons (SVG fijos, sin datos del usuario)
     const svg = (inner) => '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
-    let icon = '';
-    if (type === 'success') icon = svg('<polyline points="20 6 9 17 4 12"></polyline>');
-    else if (type === 'error') icon = svg('<line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>');
+    let icon;
+    if (kind === 'success') icon = svg('<polyline points="20 6 9 17 4 12"></polyline>');
+    else if (kind === 'error') icon = svg('<line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>');
     else icon = svg('<line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>');
 
-    toast.innerHTML = `
-        <span class="toast-icon">${icon}</span>
-        <div class="toast-content">
-            <div class="toast-title">${type === 'success' ? 'Éxito' : (type === 'error' ? 'Error' : 'Información')}</div>
-            <div class="toast-message">${message}</div>
-        </div>
-    `;
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${kind}`;
+    toast.setAttribute('role', kind === 'error' ? 'alert' : 'status');
 
+    const iconWrap = document.createElement('span');
+    iconWrap.className = 'toast-icon';
+    iconWrap.innerHTML = icon;
+
+    const content = document.createElement('div');
+    content.className = 'toast-content';
+
+    const title = document.createElement('div');
+    title.className = 'toast-title';
+    title.textContent = kind === 'success' ? 'Éxito' : (kind === 'error' ? 'Error' : 'Información');
+
+    const text = document.createElement('div');
+    text.className = 'toast-message';
+    text.textContent = String(message);
+
+    content.appendChild(title);
+    content.appendChild(text);
+    toast.appendChild(iconWrap);
+    toast.appendChild(content);
     container.appendChild(toast);
 
     // Animation
@@ -50,12 +66,29 @@ window.showToast = function(message, type = 'success') {
 }
 
 
-// --- 2. GLOBAL FORM HANDLING (Validation & Loading) ---
+// --- 2. CONFIRMACIONES: <form data-confirm="¿Seguro?"> ---
+// Corre en la fase de captura y corta el evento, así el estado "cargando" de abajo no se aplica si se cancela.
+document.addEventListener('submit', function(e) {
+    const msg = e.target.getAttribute && e.target.getAttribute('data-confirm');
+    if (msg && !window.confirm(msg)) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+}, true);
+
+
+// --- 3. GLOBAL FORM HANDLING (Validation & Loading) ---
 document.addEventListener('DOMContentLoaded', function() {
-    
+
+    // Mensaje del servidor (flash) servido como atributo del contenedor
+    const toastBox = document.getElementById('toast-container');
+    if (toastBox && toastBox.dataset.toast) {
+        showToast(toastBox.dataset.toast, toastBox.dataset.toastType || 'success');
+    }
+
     // A. Validation Logic
     const inputs = document.querySelectorAll('input[required], select[required]');
-    
+
     inputs.forEach(input => {
         input.addEventListener('blur', function() {
             validateInput(this);
@@ -88,13 +121,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // B. Loading State on Form Submit
     const forms = document.querySelectorAll('form');
-    
+
     forms.forEach(form => {
         form.addEventListener('submit', function(e) {
             // Check basic validation first
             let isValid = true;
             const requiredInputs = this.querySelectorAll('[required]');
-            
+
             requiredInputs.forEach(input => {
                 if (input.value.trim() === '') {
                     validateInput(input);
@@ -108,19 +141,19 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
-            // If valid, show loading state
+            // If valid, show loading state (salvo en formularios con data-no-loading, como "Salir")
             const btn = this.querySelector('button[type="submit"]');
-            if (btn) {
+            if (btn && !this.hasAttribute('data-no-loading')) {
                 btn.classList.add('btn-loading');
                 const originalText = btn.innerText;
                 // Preserve width if possible
-                btn.dataset.text = originalText; 
-                btn.innerHTML = `<span style="visibility:hidden">${originalText}</span>`; 
+                btn.dataset.text = originalText;
+                const hidden = document.createElement('span');
+                hidden.style.visibility = 'hidden';
+                hidden.textContent = originalText;
+                btn.replaceChildren(hidden);
                 // The spinner uses ::after via CSS, so we hide text but keep space
             }
         });
     });
-
-    // C. Check for Server-Side Messages (passed via PHP to window object if needed, 
-    // or just rely on inline script in PHP files calling showToast)
 });

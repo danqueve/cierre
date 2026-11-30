@@ -1,8 +1,8 @@
 <?php
 require __DIR__ . '/includes/db.php';
 
-// Si ya está logueado, redirigir al dashboard
-if (isset($_SESSION['user_id'])) {
+// Si ya está logueado, redirigir a su página de inicio
+if (!empty($_SESSION['user_id'])) {
     header("Location: " . pagina_inicio());
     exit;
 }
@@ -11,37 +11,58 @@ $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
-    $username = trim($_POST['username']);
-    $password = $_POST['password'];
+    $username = trim((string)($_POST['username'] ?? ''));
+    $password = (string)($_POST['password'] ?? '');
+    $clave    = mb_strtolower(mb_substr($username, 0, 50));   // con esto se cuentan los intentos fallidos
 
-    $stmt = $pdo->prepare("SELECT * FROM usuarios WHERE username = ?");
-    $stmt->execute([$username]);
-    $user = $stmt->fetch();
-
-    $authenticated = false;
-    if ($user) {
-        // Soporte bcrypt (password_verify)
-        if (password_verify($password, $user['password'])) {
-            $authenticated = true;
-        }
-        // Auto-migración de hash MD5 legacy a bcrypt
-        elseif (strlen($user['password']) === 32 && md5($password) === $user['password']) {
-            $authenticated = true;
-            $newHash = password_hash($password, PASSWORD_DEFAULT);
-            $pdo->prepare("UPDATE usuarios SET password = ? WHERE id = ?")->execute([$newHash, $user['id']]);
-        }
-    }
-
-    if ($authenticated) {
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['username'] = $user['username'];
-        $_SESSION['role'] = $user['rol'];
-        header("Location: " . pagina_inicio());
-        exit;
+    if (login_bloqueado($pdo, $clave)) {
+        $error = 'Demasiados intentos fallidos. Esperá ' . LOGIN_VENTANA_MIN . ' minutos y probá de nuevo.';
     } else {
+        $stmt = $pdo->prepare("SELECT * FROM usuarios WHERE username = ?");
+        $stmt->execute([$username]);
+        $user = $stmt->fetch();
+
+        $authenticated = false;
+        $rehash = false;
+        if ($user) {
+            // Soporte bcrypt (password_verify)
+            if (password_verify($password, $user['password'])) {
+                $authenticated = true;
+                $rehash = password_needs_rehash($user['password'], PASSWORD_DEFAULT);
+            }
+            // Hash MD5 heredado: se acepta y se reemplaza por bcrypt (la migración 001 además obliga a cambiar la clave)
+            elseif (strlen($user['password']) === 32 && ctype_xdigit($user['password'])
+                    && hash_equals(strtolower($user['password']), md5($password))) {
+                $authenticated = true;
+                $rehash = true;
+            }
+        } else {
+            // Usuario inexistente: se gasta el mismo tiempo para no revelar qué usuarios existen
+            password_hash($password, PASSWORD_DEFAULT);
+        }
+
+        if ($authenticated) {
+            if ($rehash) {
+                $pdo->prepare("UPDATE usuarios SET password = ? WHERE id = ?")
+                    ->execute([password_hash($password, PASSWORD_DEFAULT), $user['id']]);
+            }
+            if (esquema_version($pdo) >= 1) {
+                $pdo->prepare("UPDATE usuarios SET ultimo_login = NOW() WHERE id = ?")->execute([$user['id']]);
+            }
+            login_registrar($pdo, $clave, true);
+            login_exitoso($user);
+            header("Location: " . pagina_inicio());
+            exit;
+        }
+
+        login_registrar($pdo, $clave, false);
+        usleep(random_int(150000, 350000));
         $error = "Credenciales incorrectas";
     }
 }
+
+// Mensaje para mostrar: el error del intento o un aviso pendiente (por ejemplo, sesión vencida)
+$aviso = $error !== '' ? ['m' => $error, 't' => 'error'] : flash_get();
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -64,25 +85,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <p>Ingresá con tu usuario para cargar y revisar los cierres.</p>
             </div>
 
-            <div id="toast-container" class="toast-container"></div>
-
-            <?php if($error): ?>
-                <script>
-                    document.addEventListener('DOMContentLoaded', function() {
-                        showToast("<?= addslashes($error) ?>", 'error');
-                    });
-                </script>
-            <?php endif; ?>
+            <?= toast_container($aviso['m'] ?? null, $aviso['t'] ?? 'success') ?>
 
             <form method="POST" class="imp-login-form">
                 <?= csrf_field() ?>
                 <div class="field">
                     <label for="username">Usuario</label>
-                    <input type="text" id="username" name="username" class="input on-light" placeholder="Ingresá tu usuario" required autocomplete="off">
+                    <input type="text" id="username" name="username" class="input on-light" placeholder="Ingresá tu usuario" required autocomplete="username" maxlength="50">
                 </div>
                 <div class="field">
                     <label for="password">Contraseña</label>
-                    <input type="password" id="password" name="password" class="input on-light" placeholder="••••••••" required>
+                    <input type="password" id="password" name="password" class="input on-light" placeholder="••••••••" required autocomplete="current-password">
                 </div>
                 <button type="submit" class="btn btn-primary imp-login-btn">Iniciar sesión</button>
             </form>

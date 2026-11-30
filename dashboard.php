@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/includes/db.php';
-if (!isset($_SESSION['user_id'])) { header("Location: index.php"); exit; }
+requiere_login();
+$flash = flash_get();   // aviso pendiente (por ejemplo, "Contraseña actualizada correctamente.")
 
 // --- 1. Lógica de Filtrado por Fecha ---
 $fecha_input = $_GET['fecha_filtro'] ?? date('Y-m-d');
@@ -126,13 +127,15 @@ $n_zonas    = count($dataZonas);
     <title>Dashboard - Cobranzas</title>
     <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="assets/vendor/lucide-1.84.0.min.js"></script>
+    <script src="assets/js/main.js" defer></script>
 </head>
 <body>
 
     <?php include __DIR__ . '/includes/header.php'; ?>
 
     <main class="imp-main">
+        <?= toast_container($flash['m'] ?? null, $flash['t'] ?? 'success') ?>
         <div class="imp-page">
 
             <!-- 1. Encabezado + navegación de semana -->

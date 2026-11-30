@@ -1,8 +1,8 @@
 <?php
 require __DIR__ . '/includes/db.php';
-if (!isset($_SESSION['user_id'])) { header("Location: index.php"); exit; }
+requiere_login();
 
-$mensaje = '';
+$aviso = null;   // aviso para el toast: ['m' => texto, 't' => tipo]
 $dias = ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
 $empleados = ['Alejandro', 'Lourdes', 'Maxi', 'Cristian', 'Nahuel', 'Carla'];
 
@@ -83,15 +83,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $pdo->commit();
-        $mensaje = "¡Liquidación guardada correctamente!";
+        flash_set('¡Liquidación guardada correctamente!');
         header("Location: liquidar_horas.php?id=" . $cierre_id);
         exit;
 
     } catch (Exception $e) {
-        $pdo->rollBack();
-        $mensaje = "Error: " . $e->getMessage();
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        // El detalle técnico va al log del servidor, no a la pantalla
+        error_log('[cierres] cargar_horas.php: ' . $e->getMessage());
+        $aviso = ['m' => 'No se pudo guardar la liquidación. Revisá lo cargado y probá de nuevo; si sigue fallando, avisale al administrador.', 't' => 'error'];
     }
 }
+
+$aviso = $aviso ?? flash_get();   // error de este envío o aviso pendiente de otra pantalla
 ?>
 <?php
 $dias_lbl   = ['LUNES' => 'Lunes', 'MARTES' => 'Martes', 'MIERCOLES' => 'Miércoles', 'JUEVES' => 'Jueves', 'VIERNES' => 'Viernes', 'SABADO' => 'Sábado'];
@@ -106,7 +112,7 @@ $emp_sel = $editando ? $cierre_edit['zona'] : $empleados[0];
     <title>Cargar Horarios</title>
     <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="assets/vendor/lucide-1.84.0.min.js"></script>
     <script src="assets/js/main.js" defer></script>
     <script>
         var DIAS = ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
@@ -221,17 +227,7 @@ $emp_sel = $editando ? $cierre_edit['zona'] : $empleados[0];
 
     <main class="imp-main">
 
-        <div id="toast-container" class="toast-container"></div>
-
-        <?php if($mensaje): ?>
-            <script>
-                document.addEventListener('DOMContentLoaded', function() {
-                    const msg = "<?= addslashes($mensaje) ?>";
-                    const isError = "<?= strpos($mensaje, 'Error') !== false ? 'true' : 'false' ?>";
-                    showToast(msg, isError === 'true' ? 'error' : 'success');
-                });
-            </script>
-        <?php endif; ?>
+        <?= toast_container($aviso['m'] ?? null, $aviso['t'] ?? 'success') ?>
 
         <div class="imp-page">
             <div class="imp-dash-head">

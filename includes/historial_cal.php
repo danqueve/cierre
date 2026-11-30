@@ -99,7 +99,6 @@ if ($es_cob) {
 }
 
 // ── 5. URLs ──────────────────────────────────────────────────────────────
-$self = basename($_SERVER['PHP_SELF']);
 $qs = function (array $o = []) use ($mes, $anio, $vista) {
     $p = array_merge(['mes' => sprintf('%02d', $mes), 'anio' => $anio, 'vista' => $vista], $o);
     return '?' . http_build_query($p);
@@ -109,7 +108,6 @@ $next_ts = strtotime('+1 month', $primer_dia);
 $url_prev = $qs(['mes' => date('m', $prev_ts), 'anio' => date('Y', $prev_ts)]);
 $url_next = $qs(['mes' => date('m', $next_ts), 'anio' => date('Y', $next_ts)]);
 $url_hoy  = '?' . http_build_query(['vista' => $vista]);
-$from_param = $es_cob ? '' : '&from=horas';
 
 // ── 6. Datos de detalle para el panel lateral (JSON) ─────────────────────
 $js_items = [];
@@ -149,7 +147,7 @@ foreach ($items as $id => $it) {
         'ver' => $url_ver,
         'verLbl' => $es_cob ? 'Ver liquidación' : 'Ver recibo',
         'editar' => $url_edit,
-        'eliminar' => $es_admin_h ? 'eliminar_cierre.php?id=' . $id . '&token=' . csrf_token() . $from_param : null,
+        'puedeEliminar' => $es_admin_h,
     ];
 }
 
@@ -170,6 +168,7 @@ foreach ($semanas as $lunes) foreach ($por_semana[$lunes] ?? [] as $id) $max_med
 $titulo_h1 = $es_cob ? 'Historial de cobranzas' : 'Historial de jornales';
 $nueva_url = $es_cob ? 'cargar.php' : 'cargar_horas.php';
 $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
+$flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liquidación eliminada")
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -179,7 +178,7 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
     <title><?= $es_cob ? 'Historial de Cierres' : 'Historial de Horas' ?></title>
     <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="assets/vendor/lucide-1.84.0.min.js"></script>
     <script src="assets/js/main.js" defer></script>
 </head>
 <body>
@@ -193,15 +192,19 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
             </span>
             <div class="dialog-title">¿Eliminar liquidación?</div>
             <div class="dialog-body">Esta acción es <strong>permanente</strong> y no se puede deshacer. Se eliminarán todos los detalles asociados a este cierre.</div>
-            <div class="dialog-actions">
-                <button type="button" class="btn btn-secondary" style="min-height:44px;" onclick="closeModal()">Cancelar</button>
-                <a id="confirmDeleteBtn" href="#" class="btn btn-danger" style="min-height:44px;">Sí, eliminar</a>
-            </div>
+            <!-- Eliminar es una acción POST con token CSRF (nunca un enlace) -->
+            <form method="POST" action="eliminar_cierre.php" class="dialog-actions" data-no-loading>
+                <?= csrf_field() ?>
+                <input type="hidden" name="id" id="deleteId" value="">
+                <input type="hidden" name="from" value="<?= $es_cob ? 'cobranzas' : 'horas' ?>">
+                <button type="button" class="btn btn-secondary" style="min-height:44px;" id="deleteCancel">Cancelar</button>
+                <button type="submit" class="btn btn-danger" style="min-height:44px;">Sí, eliminar</button>
+            </form>
         </div>
     </div>
 
     <main class="imp-main">
-        <div id="toast-container" class="toast-container"></div>
+        <?= toast_container($flash['m'] ?? null, $flash['t'] ?? 'success') ?>
 
         <div class="imp-page">
             <!-- Encabezado -->
@@ -393,7 +396,7 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
             it.lineas.forEach(function(l) { lin.appendChild(fila('', l[0], l[1])); });
             var ver = document.getElementById('selVer'); ver.href = it.ver; ver.textContent = it.verLbl;
             var ed = document.getElementById('selEditar'); ed.hidden = !it.editar; if (it.editar) ed.href = it.editar;
-            var del = document.getElementById('selEliminar'); del.hidden = !it.eliminar;
+            var del = document.getElementById('selEliminar'); del.hidden = !it.puedeEliminar;
         }
 
         document.addEventListener('click', function(e) {
@@ -402,15 +405,7 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
         });
 
         document.getElementById('selEliminar').addEventListener('click', function() {
-            if (seleccionado && ITEMS[seleccionado].eliminar) openModal(ITEMS[seleccionado].eliminar);
-        });
-
-        // Notificaciones de estado desde URL
-        document.addEventListener('DOMContentLoaded', function() {
-            var p = new URLSearchParams(window.location.search);
-            var status = p.get('status');
-            if (status === 'deleted') showToast('Liquidación eliminada correctamente.', 'success');
-            if (status === 'error') showToast('Error: ' + (p.get('msg') || 'Acción fallida'), 'error');
+            if (seleccionado && ITEMS[seleccionado].puedeEliminar) openModal(seleccionado);
         });
 
         // --- Búsqueda en vivo (atenúa los cierres que no coinciden) ---
@@ -426,8 +421,8 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
         }
 
         // --- Modal de confirmación ---
-        function openModal(url) {
-            document.getElementById('confirmDeleteBtn').href = url;
+        function openModal(id) {
+            document.getElementById('deleteId').value = id;
             document.getElementById('deleteModal').hidden = false;
             document.body.style.overflow = 'hidden';
         }
@@ -435,6 +430,7 @@ $item_lbl  = $es_cob ? 'cierre' : 'liquidación';
             document.getElementById('deleteModal').hidden = true;
             document.body.style.overflow = '';
         }
+        document.getElementById('deleteCancel').addEventListener('click', closeModal);
         document.getElementById('deleteModal').addEventListener('click', function(e) { if (e.target === this) closeModal(); });
         document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeModal(); });
 

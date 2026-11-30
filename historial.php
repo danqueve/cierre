@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/db.php';
-if (!isset($_SESSION['user_id'])) { header("Location: index.php"); exit; }
+requiere_login();
 
 // FILTRO: Excluir empleados administrativos
 $empleados_admin = ['Alejandro', 'Lourdes', 'Maxi'];

@@ -1,6 +1,7 @@
 # Archivos sensibles
 .env
 *.sql
+!db/migraciones/*.sql
 
 # Archivos de desarrollo/test
 test_*.html
@@ -18,3 +19,6 @@ Thumbs.db
 # Skills
 skills-lock.json
 .agents/
+
+# Notas privadas (no se suben)
+*.local.md

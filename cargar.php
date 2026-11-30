@@ -1,14 +1,21 @@
 <?php
 require __DIR__ . '/includes/db.php';
-if (!isset($_SESSION['user_id'])) { header("Location: index.php"); exit; }
+requiere_login();
 
-$mensaje = '';
 $dias = ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
 $zonas = ['Zona Este', 'Zona Norte', 'Zona Sur', 'Zona Sgo', 'Leales','Catamarca', 'Tafi del Valle', 'Sureste'];
 
-// Procesar Guardado
+// Procesar Guardado (Post/Redirect/Get: al terminar se redirige, así F5 no vuelve a enviar el formulario)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
+
+    // Un envío ya procesado (doble clic, "atrás" y reenviar) no se guarda dos veces
+    if (!form_token_consumir()) {
+        flash_set('Ese formulario ya se había enviado. Revisá el historial antes de cargar de nuevo.', 'error');
+        header('Location: cargar.php');
+        exit;
+    }
+
     try {
         $pdo->beginTransaction();
         
@@ -66,13 +73,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $pdo->commit();
-        $mensaje = "¡Datos guardados correctamente!";
+        flash_set('¡Datos guardados correctamente!');
 
     } catch (Exception $e) {
-        $pdo->rollBack();
-        $mensaje = "Error: " . $e->getMessage();
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        // El detalle técnico va al log del servidor, no a la pantalla
+        error_log('[cierres] cargar.php: ' . $e->getMessage());
+        flash_set('No se pudieron guardar los datos. Revisá lo cargado y probá de nuevo; si sigue fallando, avisale al administrador.', 'error');
     }
+    header('Location: cargar.php');
+    exit;
 }
+
+$flash = flash_get();   // aviso de la carga anterior, si hubo
 ?>
 <?php
 $dias_lbl   = ['LUNES' => 'Lunes', 'MARTES' => 'Martes', 'MIERCOLES' => 'Miércoles', 'JUEVES' => 'Jueves', 'VIERNES' => 'Viernes', 'SABADO' => 'Sábado'];
@@ -86,7 +101,7 @@ $dias_short = ['LUNES' => 'Lu', 'MARTES' => 'Ma', 'MIERCOLES' => 'Mi', 'JUEVES' 
     <title>Cargar Cierre Semanal</title>
     <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="assets/vendor/lucide-1.84.0.min.js"></script>
     <script src="assets/js/main.js" defer></script>
     <script>
         var DIAS_IDX = { LUNES:0, MARTES:1, MIERCOLES:2, JUEVES:3, VIERNES:4, SABADO:5 };
@@ -193,17 +208,7 @@ $dias_short = ['LUNES' => 'Lu', 'MARTES' => 'Ma', 'MIERCOLES' => 'Mi', 'JUEVES' 
     <?php include __DIR__ . '/includes/header.php'; ?>
 
     <main class="imp-main">
-        <div id="toast-container" class="toast-container"></div>
-
-        <?php if($mensaje): ?>
-            <script>
-                document.addEventListener('DOMContentLoaded', function() {
-                    var msg = "<?= addslashes($mensaje) ?>";
-                    var isError = <?= strpos($mensaje, 'Error') !== false ? 'true' : 'false' ?>;
-                    showToast(msg, isError ? 'error' : 'success');
-                });
-            </script>
-        <?php endif; ?>
+        <?= toast_container($flash['m'] ?? null, $flash['t'] ?? 'success') ?>
 
         <div class="imp-page">
             <!-- Encabezado -->
@@ -215,6 +220,7 @@ $dias_short = ['LUNES' => 'Lu', 'MARTES' => 'Ma', 'MIERCOLES' => 'Mi', 'JUEVES' 
 
             <form method="POST" class="imp-layout">
                 <?= csrf_field() ?>
+                <?= form_token() ?>
 
                 <div class="imp-col">
 

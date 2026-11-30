@@ -1,53 +1,67 @@
 <?php
 require __DIR__ . '/includes/db.php';
 
-// Seguridad: Solo admin
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') { 
-    header("Location: dashboard.php"); 
-    exit; 
-}
+// Seguridad: solo admin
+requiere_rol('admin');
 
-$mensaje = '';
-$msg_type = 'success';
+// Con la migración 001 aplicada, las cuentas nuevas y las contraseñas reseteadas por un admin
+// obligan a elegir una clave propia en el primer ingreso.
+$schema_ok = esquema_version($pdo) >= 1;
 
 // ═══════════════════════════════════════════════════════
-//  PROCESAR ACCIONES POST
+//  PROCESAR ACCIONES POST (Post/Redirect/Get)
 // ═══════════════════════════════════════════════════════
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
-    $action = $_POST['action'] ?? 'create';
+    $action   = $_POST['action'] ?? 'create';
+    $mensaje  = '';
+    $msg_type = 'success';
 
     // --- CREAR USUARIO ---
     if ($action === 'create') {
-        $username = trim($_POST['username']);
-        $password = $_POST['password'];
-        $rol = $_POST['rol'];
+        $username = trim((string)($_POST['username'] ?? ''));
+        $password = (string)($_POST['password'] ?? '');
+        $rol      = (string)($_POST['rol'] ?? '');
 
         if (!isset(ROLES[$rol])) {
             $mensaje = "Rol inválido.";
             $msg_type = 'error';
-        } elseif (strlen($password) < 4) {
-            $mensaje = "La contraseña debe tener al menos 4 caracteres.";
+        } elseif (!validar_username($username)) {
+            $mensaje = "El usuario debe tener entre 3 y 30 caracteres: letras, números, punto, guion o guion bajo.";
+            $msg_type = 'error';
+        } elseif (($errPass = validar_password($password, $username)) !== null) {
+            $mensaje = $errPass;
             $msg_type = 'error';
         } else {
             $stmt = $pdo->prepare("SELECT id FROM usuarios WHERE username = ?");
             $stmt->execute([$username]);
             if ($stmt->fetch()) {
-                $mensaje = "El usuario '" . e($username) . "' ya existe.";
+                $mensaje = "El usuario '" . $username . "' ya existe.";
                 $msg_type = 'error';
             } else {
                 $hashed = password_hash($password, PASSWORD_DEFAULT);
-                $pdo->prepare("INSERT INTO usuarios (username, password, rol) VALUES (?, ?, ?)")
-                    ->execute([$username, $hashed, $rol]);
-                $mensaje = "Usuario '" . e($username) . "' creado exitosamente.";
+                try {
+                    if ($schema_ok) {
+                        $pdo->prepare("INSERT INTO usuarios (username, password, rol, debe_cambiar_password) VALUES (?, ?, ?, 1)")
+                            ->execute([$username, $hashed, $rol]);
+                    } else {
+                        $pdo->prepare("INSERT INTO usuarios (username, password, rol) VALUES (?, ?, ?)")
+                            ->execute([$username, $hashed, $rol]);
+                    }
+                    $mensaje = "Usuario '" . $username . "' creado exitosamente." . ($schema_ok ? " Va a elegir su propia contraseña al ingresar." : "");
+                } catch (\PDOException $e) {
+                    error_log('[cierres] crear_usuario create: ' . $e->getMessage());
+                    $mensaje = "No se pudo crear el usuario. Si ya existe uno igual, elegí otro nombre.";
+                    $msg_type = 'error';
+                }
             }
         }
     }
 
     // --- CAMBIAR ROL ---
     if ($action === 'change_role') {
-        $uid = (int)$_POST['user_id'];
-        $newRole = $_POST['new_role'];
+        $uid = (int)($_POST['user_id'] ?? 0);
+        $newRole = (string)($_POST['new_role'] ?? '');
         // No permitir cambiar el rol del usuario logueado
         if ($uid === (int)$_SESSION['user_id']) {
             $mensaje = "No podés cambiar tu propio rol.";
@@ -63,21 +77,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // --- CAMBIAR CONTRASEÑA ---
     if ($action === 'change_password') {
-        $uid = (int)$_POST['user_id'];
-        $newPass = $_POST['new_password'];
-        if (strlen($newPass) < 4) {
-            $mensaje = "La contraseña debe tener al menos 4 caracteres.";
+        $uid = (int)($_POST['user_id'] ?? 0);
+        $newPass = (string)($_POST['new_password'] ?? '');
+        $stmt = $pdo->prepare("SELECT username FROM usuarios WHERE id = ?");
+        $stmt->execute([$uid]);
+        $objetivo = $stmt->fetch();
+
+        if (!$objetivo) {
+            $mensaje = "No se encontró el usuario.";
+            $msg_type = 'error';
+        } elseif (($errPass = validar_password($newPass, $objetivo['username'])) !== null) {
+            $mensaje = $errPass;
             $msg_type = 'error';
         } else {
             $hashed = password_hash($newPass, PASSWORD_DEFAULT);
-            $pdo->prepare("UPDATE usuarios SET password = ? WHERE id = ?")->execute([$hashed, $uid]);
+            // Si la resetea un admin para otra persona, esa persona elige la suya en el próximo ingreso
+            $forzar = $schema_ok && $uid !== (int)$_SESSION['user_id'];
+            if ($forzar) {
+                $pdo->prepare("UPDATE usuarios SET password = ?, debe_cambiar_password = 1 WHERE id = ?")->execute([$hashed, $uid]);
+            } else {
+                $pdo->prepare("UPDATE usuarios SET password = ? WHERE id = ?")->execute([$hashed, $uid]);
+            }
             $mensaje = "Contraseña actualizada correctamente.";
         }
     }
 
     // --- ELIMINAR USUARIO ---
     if ($action === 'delete') {
-        $uid = (int)$_POST['user_id'];
+        $uid = (int)($_POST['user_id'] ?? 0);
         if ($uid === (int)$_SESSION['user_id']) {
             $mensaje = "No podés eliminar tu propia cuenta.";
             $msg_type = 'error';
@@ -86,7 +113,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mensaje = "Usuario eliminado.";
         }
     }
+
+    if ($mensaje !== '') {
+        flash_set($mensaje, $msg_type);
+    }
+    header('Location: crear_usuario.php');
+    exit;
 }
+
+$flash = flash_get();
 
 // Obtener usuarios
 $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username ASC")->fetchAll();
@@ -100,7 +135,7 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
     <title>Gestión de Usuarios - SGO</title>
     <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="assets/vendor/lucide-1.84.0.min.js"></script>
     <script src="assets/js/main.js" defer></script>
 </head>
 <body>
@@ -108,15 +143,7 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
     <?php include __DIR__ . '/includes/header.php'; ?>
 
     <main class="imp-main">
-        <div id="toast-container" class="toast-container"></div>
-
-        <?php if($mensaje): ?>
-            <script>
-                document.addEventListener('DOMContentLoaded', function() {
-                    showToast("<?= addslashes($mensaje) ?>", '<?= $msg_type ?>');
-                });
-            </script>
-        <?php endif; ?>
+        <?= toast_container($flash['m'] ?? null, $flash['t'] ?? 'success') ?>
 
         <div class="imp-page">
             <!-- Encabezado -->
@@ -134,11 +161,14 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
                 <div class="imp-row">
                     <div class="field" style="flex:1 1 220px;">
                         <label for="username">Nombre de usuario</label>
-                        <input type="text" id="username" name="username" required placeholder="ej. supervisor_zona1" class="input on-light">
+                        <input type="text" id="username" name="username" required placeholder="ej. supervisor_zona1" class="input on-light"
+                               pattern="[A-Za-z0-9._\-]{3,30}" minlength="3" maxlength="30" autocomplete="off"
+                               title="3 a 30 caracteres: letras, números, punto, guion o guion bajo">
                     </div>
                     <div class="field" style="flex:1 1 220px;">
-                        <label for="password">Contraseña</label>
-                        <input type="password" id="password" name="password" required placeholder="Mínimo 4 caracteres" class="input on-light" minlength="4">
+                        <label for="password">Contraseña inicial</label>
+                        <input type="password" id="password" name="password" required placeholder="Mínimo 10 caracteres" class="input on-light"
+                               minlength="10" maxlength="72" autocomplete="new-password">
                     </div>
                     <div class="field" style="flex:1 1 180px;">
                         <label for="rol">Rol</label>
@@ -196,7 +226,7 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
 
                         <!-- Eliminar -->
                         <?php if(!$isSelf): ?>
-                        <form method="POST" onsubmit="return confirm('¿Eliminar usuario <?= e($u['username']) ?>?')">
+                        <form method="POST" data-confirm="<?= e('¿Eliminar al usuario ' . $u['username'] . '?') ?>">
                             <?= csrf_field() ?>
                             <input type="hidden" name="action" value="delete">
                             <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
@@ -212,7 +242,7 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
                         <?= csrf_field() ?>
                         <input type="hidden" name="action" value="change_password">
                         <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
-                        <input type="password" name="new_password" class="input on-light" placeholder="Nueva contraseña" minlength="4" required>
+                        <input type="password" name="new_password" class="input on-light" placeholder="Nueva contraseña (mín. 10)" minlength="10" maxlength="72" autocomplete="new-password" required>
                         <button type="submit" class="btn btn-primary imp-mini">
                             <i data-lucide="check" style="width:14px; height:14px;"></i> Guardar
                         </button>

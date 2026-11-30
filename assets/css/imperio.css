@@ -553,3 +553,13 @@ tr.sel .lbl { color: var(--sk-acero); }
 .imp-passform .input { flex: 1; min-width: 0; }
 .imp-role-select { width: auto; min-height: 38px !important; font-size: 14px; font-weight: 700; }
 @media (max-width: 760px) { .imp-bar-area { width: calc(100% + 6px); margin: 0 -3px; } }
+
+/* ═══ SEGURIDAD: salir por POST, enlace de usuario, aviso de migraciones ═══ */
+.imp-logout-form { margin: 0; display: flex; }
+button.imp-logout { background: transparent; cursor: pointer; padding: 0; font: inherit; }
+a.imp-user-info { color: inherit; text-decoration: none; }
+a.imp-user-info:hover .imp-user-name { text-decoration: underline; }
+.imp-aviso { background: var(--sk-oro); color: var(--sk-marino); padding: 10px clamp(16px, 3vw, 36px); font-size: 14px; font-weight: 500; }
+.imp-aviso strong { font-weight: 800; }
+
+.imp-form-narrow { max-width: 520px; }

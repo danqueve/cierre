@@ -1,9 +1,10 @@
 <?php
 require __DIR__ . '/includes/db.php';
-if (!isset($_SESSION['user_id'])) { header("Location: index.php"); exit; }
+requiere_login();
 
 $id = $_GET['id'] ?? 0;
 $autoExport = isset($_GET['export']) && $_GET['export'] === '1';
+$flash = flash_get();   // por ejemplo "¡Liquidación guardada correctamente!" al venir de cargar_horas.php
 
 // Obtener datos de la cabecera
 $stmt = $pdo->prepare("SELECT * FROM cierres_semanales WHERE id = ?");
@@ -55,15 +56,16 @@ $dias_off = ['LUNES' => 0, 'MARTES' => 1, 'MIERCOLES' => 2, 'JUEVES' => 3, 'VIER
     <title>Liquidación Horas - <?= e($cierre['zona']) ?></title>
     <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="assets/vendor/lucide-1.84.0.min.js"></script>
+    <script src="assets/vendor/html2pdf-0.10.1.bundle.min.js"></script>
     <script>
         window.addEventListener('load', function() {
             lucide.createIcons();
-            <?php if($autoExport): ?>
+            if (document.body.dataset.autoExport === '1') {
             const element = document.querySelector('.sheet');
-            const nombre = '<?= addslashes($cierre['zona']) ?>';
-            const fecha  = '<?= date('d-m-Y', strtotime($cierre['fecha_inicio'])) ?>';
+            // Datos del servidor como atributos data-* (escapados), nunca pegados dentro del JavaScript
+            const nombre = (element.dataset.exportNombre || 'empleado').replace(/[^\w.-]+/g, '_');
+            const fecha  = element.dataset.exportFecha || '';
             const opt = {
                 margin:     0,
                 filename:   'Liquidacion-' + nombre + '-' + fecha + '.pdf',
@@ -73,14 +75,16 @@ $dias_off = ['LUNES' => 0, 'MARTES' => 1, 'MIERCOLES' => 2, 'JUEVES' => 3, 'VIER
             };
             element.classList.add('exporting');
             html2pdf().set(opt).from(element).save().then(function() { element.classList.remove('exporting'); });
-            <?php endif; ?>
+            }
         });
     </script>
+    <script src="assets/js/main.js" defer></script>
 </head>
-<body>
+<body data-auto-export="<?= $autoExport ? '1' : '0' ?>">
     <?php include __DIR__ . '/includes/header.php'; ?>
 
     <main class="imp-main">
+        <?= toast_container($flash['m'] ?? null, $flash['t'] ?? 'success') ?>
         <div class="sheet-page">
             <div class="sheet-toolbar no-print">
                 <div class="imp-page-head">
@@ -96,7 +100,7 @@ $dias_off = ['LUNES' => 0, 'MARTES' => 1, 'MIERCOLES' => 2, 'JUEVES' => 3, 'VIER
             </div>
 
             <div class="sheet-wrap">
-                <div class="sheet">
+                <div class="sheet" data-export-nombre="<?= e($cierre['zona']) ?>" data-export-fecha="<?= e(date('d-m-Y', strtotime($cierre['fecha_inicio']))) ?>">
 
                     <div class="sheet-head">
                         <img class="sheet-logo" src="assets/img/logo.png" alt="Imperio">

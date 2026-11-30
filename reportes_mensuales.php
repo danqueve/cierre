@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/db.php';
-if (!isset($_SESSION['user_id'])) { header("Location: index.php"); exit; }
+requiere_login();
 
 require __DIR__ . '/includes/reporte_datos.php';
 
@@ -17,7 +17,7 @@ $mostrar_comision = ($zona_filtro !== 'todas');   // columna opcional en el deta
     <title>Reporte Mensual - <?= e($meses[$mes_actual]) ?> <?= $anio_actual ?></title>
     <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="assets/vendor/lucide-1.84.0.min.js"></script>
     <script>window.addEventListener('load', function() { if (typeof lucide !== 'undefined') lucide.createIcons(); });</script>
 </head>
 <body>

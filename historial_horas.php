@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/db.php';
-if (!isset($_SESSION['user_id'])) { header("Location: index.php"); exit; }
+requiere_login();
 
 // Liquidaciones de jornales: cierres con valor de hora configurado.
 // Un registro por día; el calendario suma las horas trabajadas de cada cierre.

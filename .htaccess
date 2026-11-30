@@ -3,8 +3,24 @@
 #  Sintaxis Apache 2.4 (compatible con WAMP 3.x)
 # ═══════════════════════════════════════════════════════
 
+# Sin listado del contenido de las carpetas
+Options -Indexes
+
+# Sin PATH_INFO: /cargar.php/historial.php devuelve 404 en vez de ejecutar cargar.php
+AcceptPathInfo Off
+
+# El repositorio git nunca se sirve por web
+<IfModule mod_alias.c>
+    RedirectMatch 404 "(^|/)\.git(/|$)"
+</IfModule>
+
 # Bloquear archivos sensibles por extensión
-<FilesMatch "\.(env|sql|log|sh|bak)$">
+<FilesMatch "\.(env|sql|log|sh|bak|md|lock)$">
+    Require all denied
+</FilesMatch>
+
+# Bloquear archivos de proyecto y de configuración de PHP
+<FilesMatch "^(composer\.json|phpunit\.xml(\.dist)?|\.gitignore|\.gitattributes|\.user\.ini)$">
     Require all denied
 </FilesMatch>
 
@@ -15,11 +31,12 @@
 
 # ═══════════════════════════════════════════════════════
 #  CONTENT SECURITY POLICY
-#  Permite: Google Charts, Google Fonts, Lucide CDN
+#  Scripts solo propios (las librerías están en assets/vendor/);
+#  Google Fonts es lo único externo (hoja de estilos y tipografías).
 # ═══════════════════════════════════════════════════════
 <IfModule mod_headers.c>
     Header always unset Content-Security-Policy
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net https://www.gstatic.com https://www.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://www.gstatic.com; connect-src 'self'; frame-src https://www.google.com;"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"

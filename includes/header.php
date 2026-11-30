@@ -1,6 +1,6 @@
 <?php
 // Detectar el nombre del archivo actual para marcar la pestaña activa
-$pagina_actual = basename($_SERVER['PHP_SELF']);
+$pagina_actual = pagina_actual();
 $es_admin  = isset($_SESSION['role']) && $_SESSION['role'] === 'admin';
 $nombre_u  = $_SESSION['username'] ?? 'User';
 $rol_u     = $_SESSION['role'] ?? 'Guest';
@@ -23,6 +23,7 @@ if (es_consulta()) {
 }
 $rol_u = ROLES[$rol_u] ?? $rol_u;
 $svg_logout = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>';
+$aviso_esquema = $es_admin && isset($pdo) && esquema_version($pdo) < ESQUEMA_REQUERIDO;
 ?>
 <header class="imp-header no-print">
     <!-- Logo / Marca -->
@@ -40,12 +41,15 @@ $svg_logout = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" vi
 
     <!-- Usuario / Salir (escritorio) -->
     <div class="imp-user">
-        <div class="imp-user-info">
+        <a href="cambiar_password.php" class="imp-user-info" title="Cambiar mi contraseña">
             <span class="imp-user-name"><?= htmlspecialchars($nombre_u) ?></span>
             <span class="imp-user-role"><?= htmlspecialchars($rol_u) ?></span>
-        </div>
+        </a>
         <div class="imp-avatar"><?= htmlspecialchars($inicial_u) ?></div>
-        <a href="logout.php" class="imp-logout" title="Cerrar Sesión"><?= $svg_logout ?></a>
+        <form method="POST" action="logout.php" class="imp-logout-form" data-no-loading>
+            <?= csrf_field() ?>
+            <button type="submit" class="imp-logout" title="Cerrar sesión" aria-label="Cerrar sesión"><?= $svg_logout ?></button>
+        </form>
     </div>
 
     <!-- Botón Hamburguesa (solo mobile) -->
@@ -53,6 +57,12 @@ $svg_logout = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" vi
         <span></span><span></span><span></span>
     </button>
 </header>
+
+<?php if ($aviso_esquema): ?>
+<div class="imp-aviso no-print" role="alert">
+    Falta aplicar migraciones de la base de datos (aplicada: <?= (int)esquema_version($pdo) ?>, requerida: <?= ESQUEMA_REQUERIDO ?>). Corrélas en orden desde <strong>db/migraciones/</strong> para activar todas las protecciones.
+</div>
+<?php endif; ?>
 
 <!-- Overlay Mobile Nav -->
 <div class="imp-drawer no-print" id="mobileNavOverlay" aria-hidden="true">
@@ -69,10 +79,10 @@ $svg_logout = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" vi
 
         <div class="imp-drawer-user">
             <div class="imp-avatar"><?= htmlspecialchars($inicial_u) ?></div>
-            <div class="imp-user-info" style="align-items:flex-start;">
+            <a href="cambiar_password.php" class="imp-user-info" style="align-items:flex-start;" title="Cambiar mi contraseña">
                 <span class="imp-user-name"><?= htmlspecialchars($nombre_u) ?></span>
                 <span class="imp-user-role"><?= htmlspecialchars($rol_u) ?></span>
-            </div>
+            </a>
         </div>
 
         <nav class="imp-drawer-links">
@@ -85,7 +95,10 @@ $svg_logout = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" vi
         </nav>
 
         <div class="imp-drawer-foot">
-            <a href="logout.php" class="btn btn-secondary" style="width:100%; min-height:44px;"><?= $svg_logout ?> Cerrar Sesión</a>
+            <form method="POST" action="logout.php" data-no-loading>
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn-secondary" style="width:100%; min-height:44px;"><?= $svg_logout ?> Cerrar sesión</button>
+            </form>
         </div>
     </div>
 </div>

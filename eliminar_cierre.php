@@ -2,38 +2,45 @@
 require __DIR__ . '/includes/db.php';
 
 // Solo administradores pueden eliminar
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
-    header("Location: dashboard.php");
-    exit;
-}
+requiere_rol('admin');
 
 // Página de retorno (lista blanca)
-$volver = ($_GET['from'] ?? '') === 'horas' ? 'historial_horas.php' : 'historial.php';
+$volver = (($_POST['from'] ?? '') === 'horas') ? 'historial_horas.php' : 'historial.php';
 
-// Protección CSRF: el token debe venir en la URL
-$token = $_GET['token'] ?? '';
-if (empty($token) || !hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
-    http_response_code(403);
-    header("Location: " . $volver . "?status=error&msg=Token_Invalido");
+// Solo por POST con token CSRF: un enlace o una imagen ajena no puede borrar nada
+// (y el token ya no viaja en la URL, donde quedaba en el historial del navegador y en los logs).
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: historial.php');
+    exit;
+}
+csrf_verify();
+
+$id = (int)($_POST['id'] ?? 0);
+if ($id <= 0) {
+    flash_set('No se pudo eliminar: la liquidación no es válida.', 'error');
+    header('Location: ' . $volver);
     exit;
 }
 
-$id = (int)($_GET['id'] ?? 0);
-if ($id > 0) {
-    try {
-        $pdo->beginTransaction();
-        $pdo->prepare("DELETE FROM detalles_diarios WHERE cierre_id = ?")->execute([$id]);
-        $pdo->prepare("DELETE FROM cierres_semanales WHERE id = ?")->execute([$id]);
-        $pdo->commit();
-        header("Location: " . $volver . "?status=deleted");
-        exit;
-    } catch (Exception $e) {
-        $pdo->rollBack();
-        header("Location: " . $volver . "?status=error&msg=" . urlencode($e->getMessage()));
-        exit;
+try {
+    $pdo->beginTransaction();
+    $pdo->prepare("DELETE FROM detalles_diarios WHERE cierre_id = ?")->execute([$id]);
+    $borrar = $pdo->prepare("DELETE FROM cierres_semanales WHERE id = ?");
+    $borrar->execute([$id]);
+    $pdo->commit();
+
+    if ($borrar->rowCount() > 0) {
+        flash_set('Liquidación eliminada correctamente.');
+    } else {
+        flash_set('No se encontró la liquidación: ya estaba eliminada.', 'error');
     }
-} else {
-    header("Location: " . $volver . "?status=error&msg=ID_Invalido");
-    exit;
+} catch (Exception $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    error_log('[cierres] eliminar_cierre id=' . $id . ': ' . $e->getMessage());
+    flash_set('No se pudo eliminar la liquidación. Probá de nuevo o avisale al administrador.', 'error');
 }
 
+header('Location: ' . $volver);
+exit;

@@ -1,9 +1,7 @@
 <?php
 require __DIR__ . '/includes/db.php';
 // 1. Validar Sesión
-if (!isset($_SESSION['user_id'])) {
-    die("Acceso denegado. <a href='index.php'>Iniciar Sesión</a>");
-}
+requiere_login();
 
 // 2. Filtros y datos (misma lógica que reportes_mensuales.php)
 require __DIR__ . '/includes/reporte_datos.php';
@@ -18,7 +16,7 @@ $mostrar_comision = ($zona_filtro !== 'todas');
     <title>Imprimir Reporte - <?= e($meses[$mes_actual]) ?> <?= $anio_actual ?></title>
     <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="assets/vendor/lucide-1.84.0.min.js"></script>
 </head>
 <body>
     <?php include __DIR__ . '/includes/header.php'; ?>
