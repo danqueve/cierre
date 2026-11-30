@@ -119,9 +119,12 @@ foreach ($por_fecha as $f => $v) if (substr($f, 0, 7) === $mes_key && $v > $max_
 $fmt_celda = fn($v) => $es_cob ? montoCorto($v) : formatHoras((int)$v);
 $fmt_total = fn($v) => formatCurrency($v);
 
-// ── 4. KPIs del mes (cierres cuya semana empieza —el lunes— en el mes) ───
+// ── 4. KPIs del mes ──────────────────────────────────────────────────────
+// Dos criterios para el total: "por semana" suma los cierres cuyo lunes cae en el mes (las fichas) y "por fecha de cobro"
+// suma los días cobrados en el mes (las celdas del calendario). Solo difieren en las semanas compartidas entre dos meses.
 $del_mes = array_filter($items, fn($it) => substr($it['semana'], 0, 7) === $mes_key);
 $n_mes   = count($del_mes);
+$nombre_mes_txt = mb_strtolower($meses_es[$mes]);
 if ($es_cob) {
     $semanas_mes = [];
     foreach ($del_mes as $it) {
@@ -131,11 +134,26 @@ if ($es_cob) {
     }
     $kpis_semana = kpis_periodo(array_values($semanas_mes));
     $suma = $kpis_semana['total'];
+    $suma_fecha = 0.0;
+    foreach ($por_fecha as $f => $v) {
+        if (substr($f, 0, 7) === $mes_key) {
+            $suma_fecha = redondear($suma_fecha + $v);
+        }
+    }
+    $mejor_lunes = null;
+    $mejor_valor = 0.0;
+    foreach ($semanas_mes as $lunes_k => $v) {
+        if ($v > $mejor_valor) {
+            $mejor_valor = $v;
+            $mejor_lunes = $lunes_k;
+        }
+    }
     $kpis = [
-        ['Cierres del mes',    (string)$n_mes],
-        ['Total recaudado',    formatCurrency($suma)],
-        ['Mejor semana',       formatCurrency($kpis_semana['mejor'])],
-        ['Promedio semanal',   formatCurrency($kpis_semana['promedio'])],
+        ['Cierres del mes',    (string)$n_mes, 'Cierres cuya semana empieza en ' . $nombre_mes_txt],
+        ['Recaudado por semana', formatCurrency($suma), 'Semanas que empiezan (lunes) en ' . $nombre_mes_txt . ': la suma de las fichas'],
+        ['Recaudado por fecha de cobro', formatCurrency($suma_fecha), 'Días cobrados en ' . $nombre_mes_txt . ': la suma de las celdas del calendario'],
+        ['Mejor semana',       formatCurrency($kpis_semana['mejor']), $mejor_lunes ? 'Semana del ' . date('d/m', strtotime($mejor_lunes)) . ', todas las zonas juntas' : ''],
+        ['Promedio semanal',   formatCurrency($kpis_semana['promedio']), $kpis_semana['semanas'] . ($kpis_semana['semanas'] === 1 ? ' semana con cobros' : ' semanas con cobros')],
     ];
 } else {
     $suma  = array_sum(array_column($del_mes, 'total'));
@@ -178,6 +196,18 @@ foreach ($items as $id => $it) {
             ['Gastos', formatCurrency($liq['gastos'])],
             ['Comisión ' . rtrim(rtrim(number_format($liq['pct'], 2, ',', ''), '0'), ',') . '%', formatCurrency($liq['comision'])],
         ];
+        // Una semana compartida entre dos meses se reparte por fecha de cobro: se muestra cuánto cuenta en cada mes
+        $partes_mes = repartir_cobranza_por_mes([
+            'fecha_inicio' => $it['inicio'], 'porcentaje_comision' => $it['pct'],
+            'saldo_favor' => $it['saldo'], 'descuento_creditos' => $it['desc'], 'dias' => $it['filas'],
+        ], 'fecha');
+        if (count($partes_mes) > 1) {
+            $reparto = [];
+            foreach ($partes_mes as $clave_mes => $p) {
+                $reparto[] = mb_strtolower(mb_substr(nombre_mes_de_clave($clave_mes), 0, 3)) . ' ' . montoCorto($p['bruto']);
+            }
+            $lineas[] = ['Por fecha de cobro', implode(' · ', $reparto)];
+        }
         $url_ver = 'ver_cierre.php?id=' . $id;
         $url_edit = null;
     } else {
@@ -313,10 +343,11 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
 
             <!-- KPIs -->
             <div class="imp-hist-kpis">
-                <?php foreach ($kpis as [$lbl, $val]): ?>
-                    <div class="imp-hist-kpi">
+                <?php foreach ($kpis as $kpi): $lbl = $kpi[0]; $val = $kpi[1]; $pista = $kpi[2] ?? ''; ?>
+                    <div class="imp-hist-kpi"<?= $pista !== '' ? ' title="' . e($pista) . '"' : '' ?>>
                         <span><?= e($lbl) ?></span>
                         <strong class="imp-num"><?= e($val) ?></strong>
+                        <?php if ($pista !== ''): ?><small><?= e($pista) ?></small><?php endif; ?>
                     </div>
                 <?php endforeach; ?>
             </div>
@@ -358,10 +389,24 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
                                             </div>
                                         <?php endfor; ?>
                                     </div>
-                                    <?php if (!empty($por_semana[$lunes])): ?>
+                                    <?php if (!empty($por_semana[$lunes])):
+                                        // Semana compartida con otro mes: se aclara en qué mes cuenta "por semana"
+                                        $mes_lunes_k   = date('Y-m', strtotime($lunes));
+                                        $mes_sabado_ts = strtotime($lunes . ' +5 days');
+                                        $nota_semana   = '';
+                                        if ($mes_lunes_k !== $mes_key) {
+                                            $mes_ini = mb_strtolower($meses_es[(int)date('n', strtotime($lunes))]);
+                                            $nota_semana = date('Y-m', $mes_sabado_ts) === $mes_key
+                                                ? 'Semana compartida: empezó en ' . $mes_ini . ' y por semana se cuenta en ' . $mes_ini
+                                                : 'Semana de ' . $mes_ini . ': no se cuenta en ' . $nombre_mes_txt;
+                                        } elseif (date('Y-m', $mes_sabado_ts) !== $mes_key) {
+                                            $nota_semana = 'Semana compartida: termina en ' . mb_strtolower($meses_es[(int)date('n', $mes_sabado_ts)]) . ', pero por semana se cuenta entera en ' . $nombre_mes_txt;
+                                        }
+                                    ?>
                                         <div class="imp-cal-chips">
+                                            <?php if ($nota_semana !== ''): ?><span class="imp-cal-shared"><?= e($nota_semana) ?></span><?php endif; ?>
                                             <?php foreach ($por_semana[$lunes] as $id): $it = $items[$id]; ?>
-                                                <button type="button" class="imp-cal-chip <?= $es_cob ? '' : 'sage' ?>" data-id="<?= $id ?>" data-search="<?= e(mb_strtolower($it['nombre'] . ' ' . date('d/m/Y', strtotime($it['semana'])))) ?>">
+                                                <button type="button" class="imp-cal-chip <?= $es_cob ? '' : 'sage' ?>" data-id="<?= $id ?>" title="<?= e($es_cob ? formatCurrency($it['total']) : formatHoras($it['min']) . ' · ' . formatCurrency($it['total'])) ?>" data-search="<?= e(mb_strtolower($it['nombre'] . ' ' . date('d/m/Y', strtotime($it['semana'])))) ?>">
                                                     <span class="dot"><?= e(mb_substr($it['nombre'], 0, 1)) ?></span>
                                                     <span class="nm"><?= e($it['nombre']) ?></span>
                                                     <span class="amt"><?= e($es_cob ? montoCorto($it['total']) : formatHoras($it['min'])) ?></span>

@@ -92,23 +92,15 @@ function exigir_esquema(PDO $pdo, int $version): void {
     exit;
 }
 
-/**
- * Fragmento SQL que filtra los cierres de un tipo ('cobranza' o 'jornal') que estén vigentes (no anulados).
- * Es el único lugar donde se decide qué es una cobranza y qué es un jornal. Antes de la migración 004
- * se deduce de valor_hora (> 0 = jornal), como se hizo siempre.
- */
-function sql_tipo(PDO $pdo, string $tipo, string $alias = 'c'): string {
-    $a = $alias === '' ? '' : $alias . '.';
-    if (esquema_version($pdo) >= 4) {
-        return $a . 'tipo = ' . $pdo->quote($tipo === 'jornal' ? 'jornal' : 'cobranza') . ' AND ' . $a . 'vigente = 1';
-    }
-    return $tipo === 'jornal' ? "IFNULL({$a}valor_hora, 0) > 0" : "IFNULL({$a}valor_hora, 0) = 0";
-}
+// sql_tipo() vive en esquema.php (lo cargan también las pruebas, que no incluyen este archivo).
 
 require_once __DIR__ . '/auditoria.php';   // registro de auditoría (usa esquema_version)
 require_once __DIR__ . '/catalogos.php';   // zonas y empleados (usa esquema_version)
 require_once __DIR__ . '/semanas.php';     // bloqueo y cierre semanal (migración 006)
 require_once __DIR__ . '/rendiciones.php'; // registro y conciliación (migración 007)
+require_once __DIR__ . '/reportes.php';    // reportes mensuales con los dos criterios (funciones puras)
+require_once __DIR__ . '/exportar.php';    // exportación a CSV para Excel (funciones puras)
+require_once __DIR__ . '/reportes_bd.php'; // lectura de los datos de los reportes
 
 // ═══════════════════════════════════════════════════════
 //  HELPERS DE SEGURIDAD

@@ -16,7 +16,7 @@ $periodo = $meses[$mes_actual] . ' ' . $anio_actual;
 
         <div class="sheet-title">
             <h1>Reporte mensual de cobranzas</h1>
-            <span class="sheet-sub">Periodo: <?= e($periodo) ?> · <?= e($titulo_reporte) ?></span>
+            <span class="sheet-sub">Periodo: <?= e($periodo) ?> · <?= e($titulo_reporte) ?> · Criterio: <?= e($etiqueta_criterio) ?></span>
         </div>
 
         <div class="sheet-info">
@@ -24,6 +24,10 @@ $periodo = $meses[$mes_actual] . ' ' . $anio_actual;
             <div><small>Gastos</small><strong class="imp-num sheet-kpi"><?= formatCurrency($g_gastos) ?></strong></div>
             <div class="sage"><small>Neto final</small><strong class="imp-num sheet-kpi"><?= formatCurrency($g_neto) ?></strong></div>
         </div>
+        <p class="sheet-note">
+            Total bruto del mes con cada criterio: por semana <b><?= formatCurrency($comparacion['semana']['bruto']) ?></b>
+            · por fecha de cobro <b><?= formatCurrency($comparacion['fecha']['bruto']) ?></b>
+        </p>
 
         <div class="sheet-table-wrap">
             <table class="sheet-table">
@@ -42,7 +46,12 @@ $periodo = $meses[$mes_actual] . ' ' . $anio_actual;
                     <?php if (count($filas) > 0): ?>
                         <?php foreach ($filas as $f): ?>
                         <tr>
-                            <td><strong><?= e($f['titulo']) ?></strong></td>
+                            <td>
+                                <strong><?= e($f['titulo']) ?></strong>
+                                <?php if (!empty($f['compartida_con'])): ?>
+                                    <span class="tag tag-neutral">compartida con <?= e(mb_strtolower(nombre_mes_de_clave($f['compartida_con']))) ?></span>
+                                <?php endif; ?>
+                            </td>
                             <td class="r"><?= formatCurrency($f['efectivo']) ?></td>
                             <td class="r"><?= formatCurrency($f['transf']) ?></td>
                             <td class="r"><strong><?= formatCurrency($f['bruto']) ?></strong></td>
@@ -72,6 +81,13 @@ $periodo = $meses[$mes_actual] . ' ' . $anio_actual;
         <div class="sheet-foot sheet-foot-row">
             <span>Generado el <?= date('d/m/Y H:i') ?> por <?= e($_SESSION['username'] ?? 'Sistema') ?></span>
             <span>Neto = bruto − (comisión + saldo a favor) + retención de créditos</span>
+        </div>
+        <div class="sheet-foot">
+            <?php if ($criterio === 'fecha'): ?>
+                Criterio por fecha de cobro: cada día cuenta en el mes de su fecha; el saldo a favor y el descuento de créditos, que son de la semana, cuentan en el mes de su sábado.
+            <?php else: ?>
+                Criterio por semana: cada cierre cuenta entero en el mes de su lunes. Una semana que termina en otro mes figura como "compartida".
+            <?php endif; ?>
         </div>
     </div>
 </div>

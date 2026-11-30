@@ -118,6 +118,13 @@ usort($dataZonas, fn($a, $b) => $b['total_zona'] <=> $a['total_zona']);
 $max_zona   = $dataZonas ? (float)$dataZonas[0]['total_zona'] : 0;
 $suma_zonas = array_sum(array_column($dataZonas, 'total_zona'));
 $n_zonas    = count($dataZonas);
+
+// --- 6. Control de la semana y tendencia de 12 semanas (includes/reportes_bd.php: la misma liquidación de todas las pantallas) ---
+$resumen        = resumen_semana($pdo, $fecha_inicio_semana);
+$rend           = $resumen['rendiciones'];
+$pct_comision   = $resumen['bruto'] > 0 ? round($resumen['comision'] / $resumen['bruto'] * 100, 1) : 0;
+$serie_semanas  = cargar_serie_semanal($pdo, $fecha_inicio_semana, 12);
+$max_serie      = max(array_column($serie_semanas, 'total'));
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -193,6 +200,37 @@ $n_zonas    = count($dataZonas);
                 </div>
             </div>
 
+            <!-- 2b. Control de la semana -->
+            <div class="imp-kpi-row">
+                <div class="imp-kpi-card">
+                    <span class="imp-kpi-label">Comisiones</span>
+                    <span class="imp-kpi-value"><?= formatCurrency($resumen['comision']) ?></span>
+                    <span class="imp-kpi-pct"><?= $resumen['bruto'] > 0 ? e(number_format($pct_comision, 1, ',', '.')) . '% de lo cobrado' : 'Sin cobros esta semana' ?></span>
+                </div>
+                <div class="imp-kpi-card">
+                    <span class="imp-kpi-label">Neto a rendir</span>
+                    <span class="imp-kpi-value"><?= formatCurrency($resumen['neto_rendir']) ?></span>
+                    <span class="imp-kpi-pct">Lo que queda para la empresa tras comisiones y ajustes</span>
+                </div>
+                <?php if ($rend['disponible']): ?>
+                <div class="imp-kpi-card <?= $rend['pendientes'] > 0 ? 'alerta' : '' ?>">
+                    <span class="imp-kpi-label">Rendiciones</span>
+                    <span class="imp-kpi-value"><?= $resumen['cierres'] === 0 ? '—' : ($rend['pendientes'] > 0 ? $rend['pendientes'] . ($rend['pendientes'] === 1 ? ' pendiente' : ' pendientes') : 'Al día') ?></span>
+                    <span class="imp-kpi-pct">
+                        <?= $rend['faltante'] > 0
+                            ? 'Faltante detectado: ' . e(formatCurrency($rend['faltante']))
+                            : ($resumen['cierres'] === 0 ? 'Sin cierres esta semana' : $rend['conciliadas'] . ' de ' . $resumen['cierres'] . ' conciliadas') ?>
+                        · <a href="rendiciones.php?lunes=<?= e($fecha_inicio_semana) ?>">Ver rendiciones</a>
+                    </span>
+                </div>
+                <?php endif; ?>
+                <div class="imp-kpi-card <?= $resumen['zonas_sin_cierre'] ? 'alerta' : '' ?>">
+                    <span class="imp-kpi-label">Zonas sin cierre</span>
+                    <span class="imp-kpi-value"><?= count($resumen['zonas_sin_cierre']) ?></span>
+                    <span class="imp-kpi-pct"><?= $resumen['zonas_sin_cierre'] ? e(implode(', ', $resumen['zonas_sin_cierre'])) : 'Todas las zonas activas cargaron' ?></span>
+                </div>
+            </div>
+
             <!-- 3. Gráficos -->
             <div class="imp-charts">
                 <!-- Evolución diaria -->
@@ -249,6 +287,58 @@ $n_zonas    = count($dataZonas);
                     <?php endif; ?>
                 </section>
             </div>
+
+            <!-- 4. Tendencia de 12 semanas: una sola serie, sin leyenda (el título dice qué es) -->
+            <section class="imp-chart-card imp-trend" aria-labelledby="trend-titulo">
+                <div class="imp-chart-head">
+                    <h3 id="trend-titulo">Recaudación de las últimas 12 semanas</h3>
+                    <span class="imp-chart-meta">Efectivo y transferencias de todas las zonas · tocá una semana para verla</span>
+                </div>
+                <?php if ($max_serie <= 0): ?>
+                    <p class="imp-empty">No hay cobros registrados en estas 12 semanas.</p>
+                <?php else: ?>
+                    <div class="imp-trend-plot" role="group" aria-label="Recaudación semanal de las últimas 12 semanas">
+                        <span class="imp-trend-escala"><?= e(montoCorto($max_serie)) ?></span>
+                        <div class="imp-trend-cols">
+                            <?php foreach ($serie_semanas as $p):
+                                $es_actual = ($p['lunes'] === $fecha_inicio_semana);
+                                $alto      = round($p['total'] / $max_serie * 100, 2);
+                                $fecha_txt = date('d/m/Y', strtotime($p['lunes']));
+                                $var_txt   = $p['variacion'] === null ? '' : ($p['variacion'] >= 0 ? '▲ ' : '▼ ') . number_format(abs($p['variacion']), 1, ',', '.')
+                                           . ($p['variacion'] >= 0 ? '% más' : '% menos') . ' que la semana anterior';
+                                $tip       = ($p['sin_datos'] ? 'Sin cobros' : formatCurrency($p['total'])) . "\n" . 'Semana del ' . $fecha_txt . ($var_txt !== '' ? "\n" . $var_txt : '');
+                                $aria      = 'Semana del ' . $fecha_txt . ': ' . ($p['sin_datos'] ? 'sin cobros' : formatCurrency($p['total']))
+                                           . ($var_txt !== '' ? ', ' . mb_substr($var_txt, 2) : '')
+                                           . ($p['mejor'] ? ', la mejor de las 12' : '') . ($es_actual ? ', semana que estás viendo' : '');
+                            ?>
+                                <a class="imp-trend-col <?= $es_actual ? 'actual' : '' ?> <?= $p['mejor'] ? 'mejor' : '' ?>"
+                                   href="?fecha_filtro=<?= e($p['lunes']) ?>" data-tip="<?= e($tip) ?>" aria-label="<?= e($aria) ?>"<?= $es_actual ? ' aria-current="true"' : '' ?>>
+                                    <span class="imp-trend-area">
+                                        <?php if (!$p['sin_datos']): ?><span class="imp-trend-bar" style="--h:<?= $alto ?>%"></span><?php endif; ?>
+                                    </span>
+                                    <span class="imp-trend-val"><?= ($es_actual || $p['mejor']) && !$p['sin_datos'] ? e(montoCorto($p['total'])) : '' ?></span>
+                                    <span class="imp-trend-lbl"><?= e(date('d/m', strtotime($p['lunes']))) ?></span>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    <details class="imp-table-view">
+                        <summary>Ver como tabla</summary>
+                        <table class="table">
+                            <thead><tr><th>Semana del</th><th class="r">Recaudado</th><th class="r">Variación</th></tr></thead>
+                            <tbody>
+                                <?php foreach (array_reverse($serie_semanas) as $p): ?>
+                                    <tr>
+                                        <td><?= e(date('d/m/Y', strtotime($p['lunes']))) ?><?= $p['mejor'] ? ' · la mejor' : '' ?></td>
+                                        <td class="r"><?= $p['sin_datos'] ? '—' : e(formatCurrency($p['total'])) ?></td>
+                                        <td class="r"><?= $p['variacion'] === null ? '—' : e(($p['variacion'] >= 0 ? '+' : '') . number_format($p['variacion'], 1, ',', '.') . '%') ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </details>
+                <?php endif; ?>
+            </section>
 
         </div>
     </main>

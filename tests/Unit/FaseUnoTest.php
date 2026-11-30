@@ -44,9 +44,11 @@ final class FaseUnoTest extends TestCase
 
     public function test_totales_mes_separa_semana_y_fecha_de_cobro(): void
     {
+        // Una semana entera dentro de octubre: los dos criterios miden lo mismo (el bruto cobrado). Antes la fecha de
+        // cobro sumaba además el saldo y el descuento (1.030) y los dos totales no eran comparables.
+        // Cuándo difieren de verdad (semanas compartidas entre dos meses) lo prueba ReportesTest.
         $cierres = [[
             'fecha_inicio' => '2026-10-26',
-            'total' => 1000,
             'dias' => [
                 'LUNES' => ['efectivo' => 100, 'transferencia' => 0],
                 'SABADO' => ['efectivo' => 900, 'transferencia' => 0],
@@ -57,7 +59,7 @@ final class FaseUnoTest extends TestCase
 
         $totales = totales_mes($cierres, 10, 2026);
         $this->assertSame(1000.0, $totales['por_semana']);
-        $this->assertSame(1030.0, $totales['por_fecha_cobro']);
+        $this->assertSame(1000.0, $totales['por_fecha_cobro']);
     }
 
     public function test_kpis_periodo_suma_mejor_y_promedio_de_semanas(): void

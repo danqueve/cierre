@@ -563,3 +563,67 @@ a.imp-user-info:hover .imp-user-name { text-decoration: underline; }
 .imp-aviso strong { font-weight: 800; }
 
 .imp-form-narrow { max-width: 520px; }
+
+/* ═══ REPORTES: los dos criterios del mes y las semanas compartidas ═══ */
+.imp-hist-kpi small { font-size: 12px; line-height: 1.3; color: var(--sk-texto-2); }
+.imp-hist-kpi.activo { border-bottom-color: var(--sk-oro); }
+/* En la comparación de criterios el dorado marca solo el criterio elegido */
+.rep-compara .imp-hist-kpi { border-bottom-color: var(--sk-cromo); }
+.rep-compara .imp-hist-kpi.activo { border-bottom-color: var(--sk-oro); }
+.imp-hist-kpi.negativo strong { color: var(--sk-rojo); }
+.rep-compara { gap: 14px; margin-bottom: 16px; }
+.rep-compara-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.rep-compara-head h3 { margin: 0 0 4px; font-size: 22px; }
+.rep-compara-head p { margin: 0; max-width: 62ch; font-size: 14px; color: var(--sk-texto-2); }
+.rep-compartidas { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; }
+.sheet-table .tag { margin-left: 8px; min-height: 20px; padding: 0 6px; font-size: 11px; vertical-align: middle; }
+.imp-cal-shared { flex: 0 0 100%; font-size: 12px; color: var(--sk-texto-2); }
+
+/* ═══ DASHBOARD: control de la semana y tendencia de 12 semanas ═══ */
+.imp-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.imp-kpi-row .imp-kpi-card { min-height: 112px; }
+.imp-kpi-card.alerta { border-bottom-color: var(--sk-oro); }
+.imp-kpi-pct a { color: var(--sk-acero); font-weight: 700; }
+
+/* Tendencia: una torre fina por semana (hasta 24 px), sin leyenda; el título dice qué es */
+.imp-trend-plot { position: relative; padding-top: 22px; }
+.imp-trend-plot::before { content: ''; position: absolute; top: 22px; left: 0; right: 0; border-top: 1px solid var(--sk-borde); }
+.imp-trend-escala { position: absolute; top: 0; left: 0; font-size: 12px; color: var(--sk-texto-2); font-variant-numeric: tabular-nums; }
+.imp-trend-cols { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
+.imp-trend-col { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; color: inherit; text-decoration: none; }
+.imp-trend-area { width: 100%; height: 200px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 2px solid var(--sk-marino); }
+.imp-trend-bar { width: min(60%, 24px); height: var(--h); min-height: 4px; background-color: var(--sk-acero); background-image: var(--sk-ventanas); }
+.imp-trend-col.mejor .imp-trend-bar { background-color: var(--sk-marino); background-image: var(--sk-ventanas-oro); }
+.imp-trend-col:hover .imp-trend-bar, .imp-trend-col:focus-visible .imp-trend-bar { background-color: var(--sk-marino); }
+.imp-trend-col:focus-visible { outline: 2px solid var(--sk-oro); outline-offset: 2px; }
+.imp-trend-val { min-height: 22px; padding-top: 4px; font-family: var(--font-display); font-size: 15px; font-weight: 800; white-space: nowrap; }
+.imp-trend-lbl { font-size: 12px; color: var(--sk-texto-2); font-variant-numeric: tabular-nums; padding-bottom: 4px; border-bottom: 3px solid transparent; }
+.imp-trend-col.actual .imp-trend-lbl { color: var(--sk-marino); font-weight: 700; border-bottom-color: var(--sk-oro); }
+/* Aviso con el mouse o con el teclado: el mismo contenido que la tabla de abajo */
+.imp-trend-col::after {
+  content: attr(data-tip); white-space: pre-line; position: absolute; z-index: 5; top: 4px; left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: 210px; padding: 8px 10px; background: var(--sk-marino); color: #fff;
+  font-size: 13px; line-height: 1.4; text-align: left; opacity: 0; pointer-events: none; transition: opacity .12s;
+}
+.imp-trend-col:nth-child(-n+2)::after { left: 0; transform: none; }
+.imp-trend-col:nth-last-child(-n+2)::after { left: auto; right: 0; transform: none; }
+.imp-trend-col:hover::after, .imp-trend-col:focus-visible::after { opacity: 1; }
+.imp-table-view summary { cursor: pointer; font-size: 14px; font-weight: 700; color: var(--sk-acero); }
+.imp-table-view table { margin-top: 10px; width: 100%; font-variant-numeric: tabular-nums; }
+.imp-table-view th.r, .imp-table-view td.r { text-align: right; }
+@media (max-width: 560px) {
+  .imp-trend-area { height: 150px; }
+  .imp-trend-cols { gap: 3px; }
+  .imp-trend-val { font-size: 11px; }
+  /* Con 12 columnas angostas las etiquetas se pisan: va una de cada dos, la de la semana elegida y ninguna pegada a ella */
+  .imp-trend-col:nth-child(even):not(.actual) .imp-trend-lbl { visibility: hidden; }
+  .imp-trend-col.actual + .imp-trend-col .imp-trend-lbl { visibility: hidden; }
+  /* El importe de la mejor semana (si no es la elegida) queda en el aviso y en la tabla para no tocar al de la elegida */
+  .imp-trend-col.mejor:not(.actual) .imp-trend-val { visibility: hidden; }
+}
+@media (max-width: 560px) {
+  .imp-trend-col:has(+ .imp-trend-col.actual) .imp-trend-lbl { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .imp-trend-col::after { transition: none; } }
+@media (forced-colors: active) { .imp-trend-bar { background: CanvasText; } }
+@media print { .imp-trend-col::after { display: none; } }

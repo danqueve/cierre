@@ -328,45 +328,6 @@ function combinar_dia(?array $existente, array $nuevo, string $modo = 'reemplaza
     ];
 }
 
-/**
- * Totales mensuales con los dos criterios financieros acordados.
- * Por semana usa el lunes; por fecha de cobro usa cada día y lleva saldo/descuento al sábado.
- */
-function totales_mes(array $cierres, int $mes, int $anio): array
-{
-    $porSemana = 0.0;
-    $porFecha = 0.0;
-    $prefijo = sprintf('%04d-%02d', $anio, $mes);
-    foreach ($cierres as $cierre) {
-        $lunes = semana_lunes((string)($cierre['fecha_inicio'] ?? $cierre['lunes'] ?? ''));
-        $importeSemana = redondear($cierre['total'] ?? $cierre['bruto'] ?? 0);
-        if (substr($lunes, 0, 7) === $prefijo) {
-            $porSemana = redondear($porSemana + $importeSemana);
-        }
-        $dias = $cierre['dias'] ?? [];
-        foreach ($dias as $dia => $fila) {
-            $nombreDia = is_string($dia) ? $dia : ($fila['dia_semana'] ?? '');
-            if (!in_array($nombreDia, DIAS, true)) {
-                continue;
-            }
-            $fecha = fecha_de_dia($lunes, $nombreDia);
-            $importeDia = redondear(is_array($fila)
-                ? (float)($fila['efectivo'] ?? 0) + (float)($fila['transferencia'] ?? 0)
-                : (float)$fila);
-            if (substr($fecha, 0, 7) === $prefijo) {
-                $porFecha = redondear($porFecha + $importeDia);
-            }
-        }
-        $saldo = redondear($cierre['saldo_favor'] ?? $cierre['saldo'] ?? 0);
-        $descuento = redondear($cierre['descuento_creditos'] ?? $cierre['descuento'] ?? 0);
-        $fechaSabado = fecha_de_dia($lunes, 'SABADO');
-        if (substr($fechaSabado, 0, 7) === $prefijo) {
-            $porFecha = redondear($porFecha + $saldo - $descuento);
-        }
-    }
-    return ['por_semana' => $porSemana, 'por_fecha_cobro' => $porFecha];
-}
-
 /** KPIs por semana: suma todas las zonas, mejor semana y promedio entre semanas con datos. */
 function kpis_periodo(array $totalesPorSemana): array
 {
