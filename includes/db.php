@@ -31,6 +31,8 @@ date_default_timezone_set('America/Argentina/Buenos_Aires');
 //  SESIÓN (cookie endurecida, vencimiento por inactividad)
 // ═══════════════════════════════════════════════════════
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/calculos.php';     // fórmulas de negocio (funciones puras)
+require_once __DIR__ . '/validacion.php';   // validación de formularios (funciones puras)
 sesion_iniciar();
 
 // ═══════════════════════════════════════════════════════
@@ -53,6 +55,7 @@ $options = [
 
 try {
     $pdo = new PDO($dsn, $user, $pass, $options);
+    $pdo->exec("SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'");
 } catch (\PDOException $e) {
     // El detalle (usuario, servidor) va al log; el visitante solo ve un mensaje genérico
     error_log('[cierres] No se pudo conectar a la base de datos: ' . $e->getMessage());
@@ -68,20 +71,44 @@ unset($pass);
 //  VERSIÓN DEL ESQUEMA (migraciones en db/migraciones/)
 // ═══════════════════════════════════════════════════════
 /** Última migración que necesita este código. Si la base va atrás, el admin ve un aviso. */
-const ESQUEMA_REQUERIDO = 1;
+const ESQUEMA_REQUERIDO = 7;
 
-/** Última migración aplicada en la base (0 si todavía no existe schema_migraciones). */
-function esquema_version(PDO $pdo): int {
-    static $version = null;
-    if ($version === null) {
-        try {
-            $version = (int)$pdo->query('SELECT MAX(version) FROM schema_migraciones')->fetchColumn();
-        } catch (\PDOException $e) {
-            $version = 0;
-        }
+require_once __DIR__ . '/esquema.php';
+
+/**
+ * Corta la página con un aviso claro si la base todavía no tiene la migración que esa página necesita
+ * (por ejemplo, subieron el código antes de correr las migraciones).
+ */
+function exigir_esquema(PDO $pdo, int $version): void {
+    if (esquema_version($pdo) >= $version) {
+        return;
     }
-    return $version;
+    http_response_code(503);
+    echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Falta actualizar la base</title></head>'
+       . '<body style="font-family:sans-serif;padding:3rem;max-width:40rem"><h1>Falta actualizar la base de datos</h1>'
+       . '<p>Esta pantalla necesita la migración ' . str_pad((string)$version, 3, '0', STR_PAD_LEFT) . ' de la base (versión actual: '
+       . str_pad((string)esquema_version($pdo), 3, '0', STR_PAD_LEFT) . ').</p>'
+       . '<p>Pedile a un administrador que corra los archivos de <strong>db/migraciones</strong> en orden.</p></body></html>';
+    exit;
 }
+
+/**
+ * Fragmento SQL que filtra los cierres de un tipo ('cobranza' o 'jornal') que estén vigentes (no anulados).
+ * Es el único lugar donde se decide qué es una cobranza y qué es un jornal. Antes de la migración 004
+ * se deduce de valor_hora (> 0 = jornal), como se hizo siempre.
+ */
+function sql_tipo(PDO $pdo, string $tipo, string $alias = 'c'): string {
+    $a = $alias === '' ? '' : $alias . '.';
+    if (esquema_version($pdo) >= 4) {
+        return $a . 'tipo = ' . $pdo->quote($tipo === 'jornal' ? 'jornal' : 'cobranza') . ' AND ' . $a . 'vigente = 1';
+    }
+    return $tipo === 'jornal' ? "IFNULL({$a}valor_hora, 0) > 0" : "IFNULL({$a}valor_hora, 0) = 0";
+}
+
+require_once __DIR__ . '/auditoria.php';   // registro de auditoría (usa esquema_version)
+require_once __DIR__ . '/catalogos.php';   // zonas y empleados (usa esquema_version)
+require_once __DIR__ . '/semanas.php';     // bloqueo y cierre semanal (migración 006)
+require_once __DIR__ . '/rendiciones.php'; // registro y conciliación (migración 007)
 
 // ═══════════════════════════════════════════════════════
 //  HELPERS DE SEGURIDAD

@@ -11,41 +11,33 @@ $stmt = $pdo->prepare("SELECT * FROM cierres_semanales WHERE id = ?");
 $stmt->execute([$id]);
 $cierre = $stmt->fetch();
 
-if (!$cierre) die("Liquidación no encontrada");
+if (!$cierre || (isset($cierre['vigente']) && (int)$cierre['vigente'] !== 1)) die("Liquidación no encontrada");
+$semanaCerrada = semana_esta_cerrada($pdo, semana_lunes((string)$cierre['fecha_inicio']));
+
+// Una cobranza no es un recibo de jornales: se muestra su liquidación de cobrador
+if (tipo_de_cierre($cierre) !== 'jornal') {
+    header('Location: ver_cierre.php?id=' . (int)$cierre['id']);
+    exit;
+}
 
 // Obtener detalles ordenados por día
 $stmtDet = $pdo->prepare("SELECT * FROM detalles_diarios WHERE cierre_id = ? ORDER BY FIELD(dia_semana, 'LUNES','MARTES','MIERCOLES','JUEVES','VIERNES','SABADO')");
 $stmtDet->execute([$id]);
 $detalles = $stmtDet->fetchAll();
 
-// --- CÁLCULOS GLOBALES ---
-$totalMinutos = 0;
+// --- CÁLCULOS (includes/calculos.php: una sola fórmula para todas las pantallas) ---
+$liq = liquidar_jornal(turnos_desde_detalles($detalles), $cierre['valor_hora'], $cierre['saldo_favor'], $cierre['descuento_creditos']);
 
-foreach($detalles as $d) {
-    if($d['hora_entrada'] && $d['hora_salida']) {
-        $start = strtotime($d['hora_entrada']);
-        $end = strtotime($d['hora_salida']);
-        $diff = ($end - $start) / 60;
-        if($diff < 0) $diff += 24 * 60;
-        $totalMinutos += $diff;
-    }
-}
+$totalMinutos      = $liq['minutos'];
+$horasReales       = intdiv($totalMinutos, 60);
+$minutosReales     = $totalMinutos % 60;
+$totalHorasDecimal = $liq['horas_decimal'];
+$subtotalHoras     = $liq['subtotal'];
+$saldoFavor        = $liq['extras'];       // "Ingresos extra" (columna saldo_favor)
+$descuento         = $liq['descuento'];    // "Descuentos / adelantos" (columna descuento_creditos)
+$totalPagar        = $liq['total'];
 
-// Convertir minutos totales a formato Horas y Decimales
-$horasReales = floor($totalMinutos / 60);
-$minutosReales = $totalMinutos % 60;
-$totalHorasDecimal = $totalMinutos / 60;
-
-// --- CÁLCULO MONETARIO FINAL ---
-$subtotalHoras = $totalHorasDecimal * $cierre['valor_hora'];
-$saldoFavor = $cierre['saldo_favor'] ?? 0;
-$descuento = $cierre['descuento_creditos'] ?? 0; // Usamos el campo que guardamos como 'descuento_creditos'
-
-$totalPagar = $subtotalHoras + $saldoFavor - $descuento;
-
-
-$dias_nom = ['LUNES' => 'Lunes', 'MARTES' => 'Martes', 'MIERCOLES' => 'Miércoles', 'JUEVES' => 'Jueves', 'VIERNES' => 'Viernes', 'SABADO' => 'Sábado'];
-$dias_off = ['LUNES' => 0, 'MARTES' => 1, 'MIERCOLES' => 2, 'JUEVES' => 3, 'VIERNES' => 4, 'SABADO' => 5];
+$dias_nom = DIAS_LBL;
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -112,6 +104,9 @@ $dias_off = ['LUNES' => 0, 'MARTES' => 1, 'MIERCOLES' => 2, 'JUEVES' => 3, 'VIER
                         <h1>Liquidación de jornales</h1>
                         <span class="sheet-sub">Control de horarios semanal</span>
                     </div>
+                    <?php if ($semanaCerrada): ?>
+                        <p class="tag tag-accent-2">Semana cerrada</p>
+                    <?php endif; ?>
 
                     <div class="sheet-info">
                         <div><small>Empleado</small><strong><?= e($cierre['zona']) ?></strong></div>
@@ -131,23 +126,16 @@ $dias_off = ['LUNES' => 0, 'MARTES' => 1, 'MIERCOLES' => 2, 'JUEVES' => 3, 'VIER
                             </thead>
                             <tbody>
                                 <?php foreach($detalles as $d):
-                                    $minutosDia = 0;
-                                    if($d['hora_entrada'] && $d['hora_salida']) {
-                                        $start = strtotime($d['hora_entrada']);
-                                        $end = strtotime($d['hora_salida']);
-                                        $diff = ($end - $start) / 60;
-                                        if($diff < 0) $diff += 24 * 60;
-                                        $minutosDia += $diff;
-                                    }
+                                    $turno = turnos_desde_detalles([$d])[0];
+                                    $minutosDia = minutos_turno($turno['entrada'], $turno['salida'], $turno['cruza']);
 
                                     $horasStr = "-";
-                                    if($minutosDia > 0) {
-                                        $h = floor($minutosDia / 60);
-                                        $m = $minutosDia % 60;
-                                        $horasStr = "{$h}h {$m}m";
+                                    if ($minutosDia === null) {
+                                        $horasStr = "Incompleto";   // falta la entrada o la salida: no suma horas
+                                    } elseif ($minutosDia > 0) {
+                                        $horasStr = intdiv($minutosDia, 60) . "h " . ($minutosDia % 60) . "m";
                                     }
-                                    $off = $dias_off[$d['dia_semana']] ?? 0;
-                                    $fechaDia = date('d/m', strtotime("+$off days", strtotime($cierre['fecha_inicio'])));
+                                    $fechaDia = date('d/m', strtotime(fecha_de_dia($cierre['fecha_inicio'], $d['dia_semana'])));
                                 ?>
                                 <tr>
                                     <td><strong><?= $dias_nom[$d['dia_semana']] ?? e($d['dia_semana']) ?></strong> <span class="muted"><?= $fechaDia ?></span></td>

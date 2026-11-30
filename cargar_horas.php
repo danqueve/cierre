@@ -1,10 +1,11 @@
 <?php
 require __DIR__ . '/includes/db.php';
 requiere_login();
+exigir_esquema($pdo, 4);
 
 $aviso = null;   // aviso para el toast: ['m' => texto, 't' => tipo]
-$dias = ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
-$empleados = ['Alejandro', 'Lourdes', 'Maxi', 'Cristian', 'Nahuel', 'Carla'];
+$dias = DIAS;
+$empleados = empleados_activos($pdo);
 
 // Modo edición: cargar datos existentes si se pasa ?id=X
 $editando    = false;
@@ -15,85 +16,167 @@ if (isset($_GET['id']) && is_numeric($_GET['id'])) {
     $stmtE = $pdo->prepare("SELECT * FROM cierres_semanales WHERE id = ?");
     $stmtE->execute([$_GET['id']]);
     $cierre_edit = $stmtE->fetch();
-    if ($cierre_edit) {
+    if ($cierre_edit && tipo_de_cierre($cierre_edit) === 'jornal' && (int)($cierre_edit['vigente'] ?? 1) === 1) {
+        if (semana_esta_cerrada($pdo, semana_lunes((string)$cierre_edit['fecha_inicio']))) {
+            flash_set('La semana está cerrada. Un administrador debe reabrirla antes de editar la liquidación.', 'error');
+            header('Location: historial_horas.php');
+            exit;
+        }
         $editando = true;
         $stmtH = $pdo->prepare("SELECT * FROM detalles_diarios WHERE cierre_id = ?");
         $stmtH->execute([$cierre_edit['id']]);
         foreach ($stmtH->fetchAll() as $row) {
             $horas_edit[$row['dia_semana']] = $row;
         }
+    } else {
+        $cierre_edit = null;
     }
 }
 
 // Procesar Guardado
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
-    try {
-        $pdo->beginTransaction();
+    if (!form_token_consumir()) {
+        flash_set('Este formulario ya se procesó. Actualizá la página antes de guardar otra vez.', 'error');
+        header('Location: cargar_horas.php');
+        exit;
+    }
+    $errores = [];
+    $empleado = buscar_empleado($pdo, (string)($_POST['zona'] ?? ''));
+    if (!$empleado) $errores[] = 'Elegí un empleado activo.';
 
-        $empleado           = $_POST['zona'];
-        $fecha              = $_POST['fecha_inicio'];
-        $valor_hora         = $_POST['valor_hora'] ?: 0;
-        $saldo_favor        = $_POST['saldo_favor'] ?: 0;
-        $saldo_concepto     = $_POST['saldo_concepto'];
-        $descuento          = $_POST['descuento'] ?: 0;
-        $descuento_concepto = $_POST['descuento_concepto'];
-        $cierre_id_post     = isset($_POST['cierre_id']) && is_numeric($_POST['cierre_id']) ? (int)$_POST['cierre_id'] : null;
+    $fecha = validar_fecha_carga($_POST['fecha_inicio'] ?? '', 'La semana', $errores, date('Y-m-d'));
+    $lunes = $fecha !== null ? semana_lunes($fecha) : null;
+    $valorHora = validar_importe($_POST['valor_hora'] ?? '', 'El valor hora', $errores);
+    $extras = validar_importe($_POST['saldo_favor'] ?? '', 'Los ingresos extra', $errores);
+    $descuento = validar_importe($_POST['descuento'] ?? '', 'El descuento', $errores);
+    $extrasConcepto = limpiar_texto($_POST['saldo_concepto'] ?? '');
+    $descuentoConcepto = limpiar_texto($_POST['descuento_concepto'] ?? '');
+    exigir_concepto($extras, $extrasConcepto, 'los ingresos extra', $errores);
+    exigir_concepto($descuento, $descuentoConcepto, 'el descuento', $errores);
 
-        // 1. Crear o actualizar cabecera
-        if ($cierre_id_post) {
-            // Edición directa por ID
-            $cierre_id = $cierre_id_post;
-            $stmtUpd = $pdo->prepare("UPDATE cierres_semanales SET zona=?, fecha_inicio=?, valor_hora=?, saldo_favor=?, saldo_concepto=?, descuento_creditos=?, descuento_creditos_concepto=? WHERE id=?");
-            $stmtUpd->execute([$empleado, $fecha, $valor_hora, $saldo_favor, $saldo_concepto, $descuento, $descuento_concepto, $cierre_id]);
-        } else {
-            $stmtCheck = $pdo->prepare("SELECT id FROM cierres_semanales WHERE zona = ? AND fecha_inicio = ?");
-            $stmtCheck->execute([$empleado, $fecha]);
-            $existe = $stmtCheck->fetch();
-            if ($existe) {
-                $cierre_id = $existe['id'];
-                $stmtUpd = $pdo->prepare("UPDATE cierres_semanales SET valor_hora=?, saldo_favor=?, saldo_concepto=?, descuento_creditos=?, descuento_creditos_concepto=? WHERE id=?");
-                $stmtUpd->execute([$valor_hora, $saldo_favor, $saldo_concepto, $descuento, $descuento_concepto, $cierre_id]);
-            } else {
-                $stmtIns = $pdo->prepare("INSERT INTO cierres_semanales (zona, fecha_inicio, valor_hora, saldo_favor, saldo_concepto, descuento_creditos, descuento_creditos_concepto) VALUES (?, ?, ?, ?, ?, ?, ?)");
-                $stmtIns->execute([$empleado, $fecha, $valor_hora, $saldo_favor, $saldo_concepto, $descuento, $descuento_concepto]);
-                $cierre_id = $pdo->lastInsertId();
-            }
+    $horarios = [];
+    foreach ($dias as $dia) {
+        $entrada = validar_hora($_POST['horas'][$dia]['entrada'] ?? '', DIAS_LBL[$dia] . ' entrada', $errores);
+        $salida = validar_hora($_POST['horas'][$dia]['salida'] ?? '', DIAS_LBL[$dia] . ' salida', $errores);
+        $cruza = !empty($_POST['horas'][$dia]['cruza_medianoche']);
+        $minutos = minutos_turno($entrada, $salida, $cruza);
+        if ($entrada !== null && $salida !== null && $minutos === null) {
+            $errores[] = DIAS_LBL[$dia] . ': marcá cruza medianoche si la salida corresponde al día siguiente.';
         }
+        if ($minutos !== null && $minutos > MAX_MINUTOS_TURNO) {
+            $errores[] = DIAS_LBL[$dia] . ': el turno supera 14 horas.';
+        }
+        $horarios[$dia] = [$entrada, $salida, $cruza];
+    }
 
-        // 2. Guardar Horarios (Turno Único)
-        $stmtCheckDia = $pdo->prepare("SELECT id FROM detalles_diarios WHERE cierre_id=? AND dia_semana=?");
-        $stmtInsDia = $pdo->prepare("INSERT INTO detalles_diarios (cierre_id, dia_semana, hora_entrada, hora_salida) VALUES (?, ?, ?, ?)");
-        $stmtUpdDia = $pdo->prepare("UPDATE detalles_diarios SET hora_entrada=?, hora_salida=? WHERE id=?");
+    if (!$errores) {
+        try {
+            $pdo->beginTransaction();
+            $uid = (int)$_SESSION['user_id'];
+            $cierreIdPost = filter_var($_POST['cierre_id'] ?? 0, FILTER_VALIDATE_INT);
+            if ($cierreIdPost === false || $cierreIdPost < 0) {
+                throw new InvalidArgumentException('La liquidación indicada no es válida.');
+            }
 
-        foreach ($dias as $dia) {
-            $e1 = !empty($_POST['horas'][$dia]['entrada']) ? $_POST['horas'][$dia]['entrada'] : null;
-            $s1 = !empty($_POST['horas'][$dia]['salida']) ? $_POST['horas'][$dia]['salida'] : null;
+            $semanaOriginal = null;
+            if ($cierreIdPost) {
+                $st = $pdo->prepare("SELECT fecha_inicio FROM cierres_semanales WHERE id = ? AND tipo = 'jornal' AND vigente = 1");
+                $st->execute([$cierreIdPost]);
+                $fechaOriginal = $st->fetchColumn();
+                if ($fechaOriginal === false) {
+                    throw new RuntimeException('Liquidación inexistente o anulada.');
+                }
+                $semanaOriginal = semana_lunes((string)$fechaOriginal);
+            }
+            $semanasAfectadas = array_values(array_unique(array_filter([$semanaOriginal, $lunes])));
+            sort($semanasAfectadas, SORT_STRING);
+            foreach ($semanasAfectadas as $semanaAfectada) {
+                exigir_semana_abierta($pdo, $semanaAfectada);
+            }
 
-            $stmtCheckDia->execute([$cierre_id, $dia]);
-            $diaExistente = $stmtCheckDia->fetch();
-
-            if ($diaExistente) {
-                $stmtUpdDia->execute([$e1, $s1, $diaExistente['id']]);
+            if ($cierreIdPost) {
+                $st = $pdo->prepare("SELECT * FROM cierres_semanales WHERE id = ? AND tipo = 'jornal' AND vigente = 1 FOR UPDATE");
+                $st->execute([$cierreIdPost]);
+                $existente = $st->fetch();
+                if (!$existente) throw new RuntimeException('Liquidación inexistente o anulada.');
+                $versionPost = filter_var($_POST['version'] ?? null, FILTER_VALIDATE_INT);
+                if ($versionPost === false || $versionPost === null || (int)$existente['version'] !== $versionPost) {
+                    throw new RuntimeException('La liquidación cambió desde que abriste el formulario. Actualizá y revisá los datos antes de guardar.');
+                }
+                if ((int)$existente['empleado_id'] !== (int)$empleado['id']) {
+                    throw new RuntimeException('No se puede cambiar el empleado de una liquidación existente.');
+                }
+                if (semana_lunes((string)$existente['fecha_inicio']) !== $semanaOriginal) {
+                    throw new RuntimeException('La semana de la liquidación cambió. Actualizá el formulario antes de guardar.');
+                }
             } else {
-                if($e1 || $s1) {
-                    $stmtInsDia->execute([$cierre_id, $dia, $e1, $s1]);
+                $st = $pdo->prepare("SELECT * FROM cierres_semanales WHERE tipo = 'jornal' AND empleado_id = ? AND fecha_inicio = ? AND vigente = 1 FOR UPDATE");
+                $st->execute([$empleado['id'], $lunes]);
+                $existente = $st->fetch() ?: null;
+                if ($existente) {
+                    $pdo->rollBack();
+                    flash_set('Ya existe una liquidación para ese empleado y semana. Se abrió para que revises y edites la existente.', 'info');
+                    header('Location: cargar_horas.php?id=' . (int)$existente['id']);
+                    exit;
                 }
             }
-        }
 
-        $pdo->commit();
-        flash_set('¡Liquidación guardada correctamente!');
-        header("Location: liquidar_horas.php?id=" . $cierre_id);
-        exit;
+            $antes = $existente ? snapshot_cierre($pdo, (int)$existente['id'], true) : null;
+            if ($existente) {
+                $cierreId = (int)$existente['id'];
+                $st = $pdo->prepare(
+                    "SELECT id FROM cierres_semanales
+                      WHERE tipo = 'jornal' AND empleado_id = ? AND fecha_inicio = ?
+                        AND vigente = 1 AND id <> ? FOR UPDATE"
+                );
+                $st->execute([$empleado['id'], $lunes, $cierreId]);
+                if ($st->fetch()) {
+                    throw new RuntimeException('Ya existe otra liquidación vigente para ese empleado y semana.');
+                }
+                $pdo->prepare("UPDATE cierres_semanales SET fecha_inicio = ?, zona = ?, empleado_id = ?, valor_hora = ?, saldo_favor = ?, saldo_concepto = ?, descuento_creditos = ?, descuento_creditos_concepto = ?, actualizado_por = ?, actualizado_en = NOW(), version = version + 1 WHERE id = ?")
+                    ->execute([$lunes, $empleado['nombre'], $empleado['id'], $valorHora, $extras, $extrasConcepto !== '' ? $extrasConcepto : null, $descuento, $descuentoConcepto !== '' ? $descuentoConcepto : null, $uid, $cierreId]);
+                $accion = 'editar_cierre';
+            } else {
+                $pdo->prepare("INSERT INTO cierres_semanales (tipo, zona, empleado_id, fecha_inicio, valor_hora, saldo_favor, saldo_concepto, descuento_creditos, descuento_creditos_concepto, creado_por)
+                               VALUES ('jornal', ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                    ->execute([$empleado['nombre'], $empleado['id'], $lunes, $valorHora, $extras, $extrasConcepto !== '' ? $extrasConcepto : null, $descuento, $descuentoConcepto !== '' ? $descuentoConcepto : null, $uid]);
+                $cierreId = (int)$pdo->lastInsertId();
+                $accion = 'crear_cierre';
+            }
 
-    } catch (Exception $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
+            foreach ($horarios as $dia => [$entrada, $salida, $cruza]) {
+                $st = $pdo->prepare('SELECT id FROM detalles_diarios WHERE cierre_id = ? AND dia_semana = ?');
+                $st->execute([$cierreId, $dia]);
+                $fila = $st->fetch();
+                if ($fila) {
+                    $pdo->prepare('UPDATE detalles_diarios SET hora_entrada = ?, hora_salida = ?, cruza_medianoche = ? WHERE id = ?')
+                        ->execute([$entrada, $salida, $cruza ? 1 : 0, (int)$fila['id']]);
+                } elseif ($entrada !== null || $salida !== null) {
+                    $pdo->prepare('INSERT INTO detalles_diarios (cierre_id, dia_semana, hora_entrada, hora_salida, cruza_medianoche) VALUES (?, ?, ?, ?, ?)')
+                        ->execute([$cierreId, $dia, $entrada, $salida, $cruza ? 1 : 0]);
+                }
+            }
+
+            auditar($pdo, $accion, 'cierre', $cierreId, $antes, snapshot_cierre($pdo, $cierreId), 'Liquidación de jornal ' . $empleado['nombre']);
+            $pdo->commit();
+            flash_set('¡Liquidación guardada correctamente!');
+            header('Location: liquidar_horas.php?id=' . $cierreId);
+            exit;
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            error_log('[cierres] cargar_horas.php: ' . $e->getMessage());
+            $aviso = ['m' => 'No se pudo guardar la liquidación. Revisá lo cargado y probá de nuevo; si sigue fallando, avisale al administrador.', 't' => 'error'];
+        } catch (InvalidArgumentException | RuntimeException $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            $aviso = ['m' => $e->getMessage(), 't' => 'error'];
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            error_log('[cierres] cargar_horas.php: ' . $e->getMessage());
+            $aviso = ['m' => 'No se pudo guardar la liquidación. Revisá lo cargado y probá de nuevo; si sigue fallando, avisale al administrador.', 't' => 'error'];
         }
-        // El detalle técnico va al log del servidor, no a la pantalla
-        error_log('[cierres] cargar_horas.php: ' . $e->getMessage());
-        $aviso = ['m' => 'No se pudo guardar la liquidación. Revisá lo cargado y probá de nuevo; si sigue fallando, avisale al administrador.', 't' => 'error'];
+    } else {
+        $aviso = ['m' => implode(' ', $errores), 't' => 'error'];
     }
 }
 
@@ -102,7 +185,14 @@ $aviso = $aviso ?? flash_get();   // error de este envío o aviso pendiente de o
 <?php
 $dias_lbl   = ['LUNES' => 'Lunes', 'MARTES' => 'Martes', 'MIERCOLES' => 'Miércoles', 'JUEVES' => 'Jueves', 'VIERNES' => 'Viernes', 'SABADO' => 'Sábado'];
 $dias_short = ['LUNES' => 'Lu', 'MARTES' => 'Ma', 'MIERCOLES' => 'Mi', 'JUEVES' => 'Ju', 'VIERNES' => 'Vi', 'SABADO' => 'Sá'];
-$emp_sel = $editando ? $cierre_edit['zona'] : $empleados[0];
+$emp_sel = $editando ? $cierre_edit['zona'] : ($empleados[0]['nombre'] ?? '');
+$valor_hora_sugerido = 0;
+foreach ($empleados as $emp) {
+    if ($emp['nombre'] === $emp_sel) {
+        $valor_hora_sugerido = $emp['valor_hora'] ?? 0;
+        break;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -208,7 +298,14 @@ $emp_sel = $editando ? $cierre_edit['zona'] : $empleados[0];
 
         function actualizarEmpleado() {
             const z = document.querySelector('input[name="zona"]:checked');
-            if (z) document.getElementById('r_emp').innerText = z.value;
+            if (z) {
+                document.getElementById('r_emp').innerText = z.value;
+                const valor = z.dataset.valorHora;
+                if (valor && !document.getElementById('valor_hora').dataset.editado) {
+                    document.getElementById('valor_hora').value = valor;
+                    calcularHoras();
+                }
+            }
         }
 
         window.addEventListener('load', function() {
@@ -243,8 +340,10 @@ $emp_sel = $editando ? $cierre_edit['zona'] : $empleados[0];
 
             <form method="POST" class="imp-layout">
                 <?= csrf_field() ?>
+                <?= form_token() ?>
                 <?php if($editando): ?>
                     <input type="hidden" name="cierre_id" value="<?= $cierre_edit['id'] ?>">
+                    <input type="hidden" name="version" value="<?= (int)$cierre_edit['version'] ?>">
                 <?php endif; ?>
 
                 <div class="imp-col">
@@ -254,10 +353,12 @@ $emp_sel = $editando ? $cierre_edit['zona'] : $empleados[0];
                         <div style="display:flex; flex-direction:column; gap:10px;">
                             <span class="imp-label">Empleado</span>
                             <div class="imp-chips">
-                                <?php foreach($empleados as $emp): ?>
+                                <?php foreach($empleados as $emp):
+                                    $empNombre = $emp['nombre'];
+                                ?>
                                     <label class="imp-chip avatar">
-                                        <input type="radio" name="zona" value="<?= e($emp) ?>" required <?= $emp_sel === $emp ? 'checked' : '' ?>>
-                                        <span><i class="ini"><?= e(mb_substr($emp, 0, 1)) ?></i><?= e($emp) ?></span>
+                                        <input type="radio" name="zona" value="<?= e($empNombre) ?>" data-valor-hora="<?= e($emp['valor_hora'] ?? '') ?>" required <?= $emp_sel === $empNombre ? 'checked' : '' ?>>
+                                        <span><i class="ini"><?= e(mb_substr($empNombre, 0, 1)) ?></i><?= e($empNombre) ?></span>
                                     </label>
                                 <?php endforeach; ?>
                             </div>
@@ -274,7 +375,10 @@ $emp_sel = $editando ? $cierre_edit['zona'] : $empleados[0];
                                 <div class="imp-money sage"><i>$</i>
                                     <input type="number" id="valor_hora" name="valor_hora" step="0.01" inputmode="decimal"
                                            class="input calculable" oninput="calcularHoras()" placeholder="0.00"
-                                           value="<?= $editando && $cierre_edit['valor_hora'] > 0 ? e($cierre_edit['valor_hora']) : '' ?>">
+                                           <?= $editando ? 'data-editado="1"' : '' ?>
+                                           value="<?= $editando && $cierre_edit['valor_hora'] > 0
+                                               ? e($cierre_edit['valor_hora'])
+                                               : e($valor_hora_sugerido) ?>">
                                 </div>
                             </div>
                             <button type="button" class="btn btn-secondary imp-btn-today" style="margin-left:auto;" onclick="repetirLunes()">
@@ -309,6 +413,11 @@ $emp_sel = $editando ? $cierre_edit['zona'] : $empleados[0];
                                     <label>Salida</label>
                                     <input type="time" name="horas[<?= $dia ?>][salida]" oninput="calcularHoras()" class="input" value="<?= e($valSalida) ?>">
                                 </div>
+                                <label style="grid-column:1/-1;">
+                                    <input type="checkbox" name="horas[<?= $dia ?>][cruza_medianoche]" value="1"
+                                           <?= $editando && !empty($horas_edit[$dia]['cruza_medianoche']) ? 'checked' : '' ?>>
+                                    Cruza medianoche
+                                </label>
                             </div>
                             <div class="imp-shift">
                                 <div class="imp-shift-track"><div class="imp-shift-fill" id="barra_<?= $dia ?>"></div></div>

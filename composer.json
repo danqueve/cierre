@@ -1,0 +1,20 @@
+{
+    "name": "danqueve/cierre",
+    "description": "Imperio Cierres: cierres semanales de cobranzas y liquidación de jornales",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=7.4"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.6"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "scripts": {
+        "test": "phpunit --testsuite unit",
+        "test:db": "phpunit --testsuite db",
+        "test:todo": "phpunit"
+    }
+}

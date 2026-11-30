@@ -2,6 +2,7 @@
 .env
 *.sql
 !db/migraciones/*.sql
+!db/opcionales/*.sql
 
 # Archivos de desarrollo/test
 test_*.html
@@ -22,3 +23,13 @@ skills-lock.json
 
 # Notas privadas (no se suben)
 *.local.md
+# Plan de trabajo interno: menciona detalles de seguridad pendientes (llaves, historial), no debe publicarse
+docs/plancompleto.md
+
+# Importes reales para las pruebas de caracterización (no se suben)
+tests/caracterizacion/snapshot.json
+tests/caracterizacion/revision_cierres_sueltos.xlsx
+
+# Dependencias de desarrollo (composer install)
+vendor/
+.phpunit.result.cache

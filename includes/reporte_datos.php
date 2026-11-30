@@ -11,8 +11,7 @@ $meses = [
     '09' => 'Septiembre', '10' => 'Octubre', '11' => 'Noviembre', '12' => 'Diciembre'
 ];
 
-// Lista de zonas (Idealmente vendría de DB)
-$zonas_lista = ['Zona Este', 'Zona Norte', 'Zona Sur', 'Zona 4a6', 'Zona Sgo', 'Leales', 'Catamarca', 'Tafi del Valle', 'Sureste'];
+$zonas_lista = zonas_para_reporte($pdo);
 
 // --- LÓGICA DE CONSULTA ---
 if ($zona_filtro === 'todas') {
@@ -36,7 +35,7 @@ if ($zona_filtro === 'todas') {
             GROUP BY cierre_id
         ) x ON x.cierre_id = c.id
         WHERE MONTH(c.fecha_inicio) = ? AND YEAR(c.fecha_inicio) = ?
-          AND IFNULL(c.valor_hora, 0) = 0
+          AND " . sql_tipo($pdo, 'cobranza') . "
         GROUP BY c.zona
         ORDER BY c.zona ASC
     ";
@@ -60,7 +59,7 @@ if ($zona_filtro === 'todas') {
         FROM cierres_semanales c
         JOIN detalles_diarios d ON c.id = d.cierre_id
         WHERE MONTH(c.fecha_inicio) = ? AND YEAR(c.fecha_inicio) = ? AND c.zona = ?
-          AND IFNULL(c.valor_hora, 0) = 0
+          AND " . sql_tipo($pdo, 'cobranza') . "
         GROUP BY c.id
         ORDER BY c.fecha_inicio ASC
     ";
@@ -84,7 +83,7 @@ $filas = [];
 foreach ($reporte as $fila) {
     $bruto    = $fila['total_efectivo'] + $fila['total_transferencia'];
     $comision = (float)$fila['total_comision'];
-    $neto     = $bruto - ($comision + $fila['total_saldo_favor']) + $fila['total_retencion'];
+    $neto     = neto_rendir($bruto, $comision, $fila['total_saldo_favor'], $fila['total_retencion']);   // misma fórmula que ver_cierre.php
 
     $g_efectivo += $fila['total_efectivo'];
     $g_transf   += $fila['total_transferencia'];

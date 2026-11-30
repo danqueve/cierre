@@ -10,37 +10,80 @@
  */
 $es_cob = ($tipo === 'cob');
 $es_admin_h = ($_SESSION['role'] ?? '') === 'admin';
+$mostrar_anulados = $es_admin_h && ($_GET['anulados'] ?? '') === '1';
+$cierres_anulados = [];
+if ($mostrar_anulados) {
+    $mesAnulados = filter_var($_GET['mes'] ?? date('n'), FILTER_VALIDATE_INT);
+    $anioAnulados = filter_var($_GET['anio'] ?? date('Y'), FILTER_VALIDATE_INT);
+    if ($mesAnulados === false || $mesAnulados < 1 || $mesAnulados > 12) {
+        $mesAnulados = (int)date('n');
+    }
+    if ($anioAnulados === false || $anioAnulados < 2000 || $anioAnulados > 2100) {
+        $anioAnulados = (int)date('Y');
+    }
+    $inicioMes = sprintf('%04d-%02d-01', $anioAnulados, $mesAnulados);
+    $finMes = date('Y-m-d', strtotime('+1 month', strtotime($inicioMes)));
+    $stAnulados = $pdo->prepare(
+        'SELECT id, zona, fecha_inicio, anulado_en, motivo_anulacion, version
+           FROM cierres_semanales
+          WHERE tipo = ? AND vigente IS NULL AND fecha_inicio >= ? AND fecha_inicio < ?
+          ORDER BY anulado_en DESC, id DESC'
+    );
+    $stAnulados->execute([$es_cob ? 'cobranza' : 'jornal', $inicioMes, $finMes]);
+    $cierres_anulados = $stAnulados->fetchAll();
+}
 
 $meses_es = [1=>'Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-$dias_nom = ['LUNES' => 'Lunes', 'MARTES' => 'Martes', 'MIERCOLES' => 'Miércoles', 'JUEVES' => 'Jueves', 'VIERNES' => 'Viernes', 'SABADO' => 'Sábado'];
-$dias_off = ['LUNES' => 0, 'MARTES' => 1, 'MIERCOLES' => 2, 'JUEVES' => 3, 'VIERNES' => 4, 'SABADO' => 5];
 
-// ── 1. Agrupar filas por cierre ──────────────────────────────────────────
+// ── 1. Agrupar filas por cierre y calcular con includes/calculos.php ─────
+// 'semana' es el lunes real de la semana: un cierre cargado con otra fecha (por ejemplo, el viernes)
+// igual se ubica en su semana, con sus días en las fechas correctas.
 $items = [];
 foreach ($rows as $r) {
+    if (!fecha_valida((string)$r['fecha_inicio'])) {
+        continue;   // fecha corrupta (p. ej. 0000-00-00): no se puede ubicar en el calendario
+    }
     $id = $r['id'];
     if (!isset($items[$id])) {
         $items[$id] = [
-            'id' => (int)$id, 'nombre' => $r['zona'], 'inicio' => $r['fecha_inicio'],
-            'saldo' => (float)$r['saldo_favor'], 'desc' => (float)$r['descuento_creditos'],
-            'vh' => (float)$r['valor_hora'], 'pct' => (float)($r['porcentaje_comision'] ?? 6),
-            'dias' => array_fill_keys(array_keys($dias_nom), ['ef' => 0.0, 'tr' => 0.0, 'gm' => 0.0, 'min' => 0]),
-            'ef' => 0.0, 'tr' => 0.0, 'gm' => 0.0, 'min' => 0,
+            'id' => (int)$id, 'nombre' => $r['zona'], 'inicio' => $r['fecha_inicio'], 'semana' => semana_lunes($r['fecha_inicio']),
+            'saldo' => $r['saldo_favor'], 'desc' => $r['descuento_creditos'], 'valor_hora' => $r['valor_hora'],
+            'pct' => $r['porcentaje_comision'] ?? COMISION_DEFAULT,
+            'version' => (int)($r['version'] ?? 0),
+            'filas' => [],   // filas crudas de detalles_diarios, por día
         ];
     }
-    if (empty($r['dia_semana'])) continue;
-    $min = 0;
-    if ($r['hora_entrada'] && $r['hora_salida']) {
-        $min = (int)round((strtotime($r['hora_salida']) - strtotime($r['hora_entrada'])) / 60);
-        if ($min < 0) $min += 1440;
+    if (!empty($r['dia_semana'])) {
+        $items[$id]['filas'][$r['dia_semana']] = $r;
     }
-    $dd = ['ef' => (float)$r['efectivo'], 'tr' => (float)$r['transferencia'], 'gm' => (float)$r['gasto_monto'], 'min' => $min];
-    $items[$id]['dias'][$r['dia_semana']] = $dd;
-    foreach (['ef', 'tr', 'gm', 'min'] as $k) $items[$id][$k] += $dd[$k];
 }
 foreach ($items as &$it) {
-    $it['total'] = $es_cob ? $it['ef'] + $it['tr'] : ($it['min'] / 60) * $it['vh'];
-    $it['medida'] = $es_cob ? $it['ef'] + $it['tr'] : $it['min'];   // valor usado para intensidad / mejor semana
+    $filas = array_values($it['filas']);
+
+    // Importes por día (celdas del calendario y detalle del panel)
+    $it['dias'] = [];
+    foreach (DIAS as $dia) {
+        $f = $it['filas'][$dia] ?? null;
+        $turno = $f ? turnos_desde_detalles([$f])[0] : null;
+        $it['dias'][$dia] = [
+            'ef'  => $f ? redondear($f['efectivo']) : 0.0,
+            'tr'  => $f ? redondear($f['transferencia']) : 0.0,
+            'gm'  => $f ? redondear($f['gasto_monto']) : 0.0,
+            'min' => $turno ? (minutos_turno($turno['entrada'], $turno['salida'], $turno['cruza']) ?? 0) : 0,
+        ];
+    }
+
+    if ($es_cob) {
+        $it['liq']    = liquidar_cobranza($filas, $it['saldo'], $it['desc'], $it['pct']);
+        $it['total']  = $it['liq']['bruto'];
+        $it['min']    = 0;
+        $it['medida'] = $it['liq']['bruto'];     // valor usado para la intensidad de la vista Semanas
+    } else {
+        $it['liq']    = liquidar_jornal(turnos_desde_detalles($filas), $it['valor_hora'], $it['saldo'], $it['desc']);
+        $it['total']  = $it['liq']['total'];     // total a pagar: horas x valor + extras - descuentos (igual que el recibo)
+        $it['min']    = $it['liq']['minutos'];
+        $it['medida'] = $it['liq']['minutos'];
+    }
 }
 unset($it);
 
@@ -62,9 +105,9 @@ $mes_key    = sprintf('%04d-%02d', $anio, $mes);
 $por_fecha = [];     // 'Y-m-d' => medida del día (sumada)
 $por_semana = [];    // lunes 'Y-m-d' => [id, ...]
 foreach ($items as $id => $it) {
-    $por_semana[$it['inicio']][] = $id;
+    $por_semana[$it['semana']][] = $id;
     foreach ($it['dias'] as $dia => $dd) {
-        $f = date('Y-m-d', strtotime("+{$dias_off[$dia]} days", strtotime($it['inicio'])));
+        $f = fecha_de_dia($it['semana'], $dia);
         $v = $es_cob ? $dd['ef'] + $dd['tr'] : $dd['min'];
         $por_fecha[$f] = ($por_fecha[$f] ?? 0) + $v;
     }
@@ -76,17 +119,23 @@ foreach ($por_fecha as $f => $v) if (substr($f, 0, 7) === $mes_key && $v > $max_
 $fmt_celda = fn($v) => $es_cob ? montoCorto($v) : formatHoras((int)$v);
 $fmt_total = fn($v) => formatCurrency($v);
 
-// ── 4. KPIs del mes (cierres cuya semana empieza en el mes) ──────────────
-$del_mes = array_filter($items, fn($it) => substr($it['inicio'], 0, 7) === $mes_key);
+// ── 4. KPIs del mes (cierres cuya semana empieza —el lunes— en el mes) ───
+$del_mes = array_filter($items, fn($it) => substr($it['semana'], 0, 7) === $mes_key);
 $n_mes   = count($del_mes);
 if ($es_cob) {
-    $suma  = array_sum(array_column($del_mes, 'total'));
-    $mejor = $n_mes ? max(array_column($del_mes, 'total')) : 0;
+    $semanas_mes = [];
+    foreach ($del_mes as $it) {
+        $semanas_mes[$it['semana']] = redondear(
+            ($semanas_mes[$it['semana']] ?? 0) + $it['total']
+        );
+    }
+    $kpis_semana = kpis_periodo(array_values($semanas_mes));
+    $suma = $kpis_semana['total'];
     $kpis = [
         ['Cierres del mes',    (string)$n_mes],
         ['Total recaudado',    formatCurrency($suma)],
-        ['Mejor semana',       formatCurrency($mejor)],
-        ['Promedio semanal',   formatCurrency($n_mes ? $suma / $n_mes : 0)],
+        ['Mejor semana',       formatCurrency($kpis_semana['mejor'])],
+        ['Promedio semanal',   formatCurrency($kpis_semana['promedio'])],
     ];
 } else {
     $suma  = array_sum(array_column($del_mes, 'total'));
@@ -99,40 +148,46 @@ if ($es_cob) {
 }
 
 // ── 5. URLs ──────────────────────────────────────────────────────────────
-$qs = function (array $o = []) use ($mes, $anio, $vista) {
+$qs = function (array $o = []) use ($mes, $anio, $vista, $mostrar_anulados) {
     $p = array_merge(['mes' => sprintf('%02d', $mes), 'anio' => $anio, 'vista' => $vista], $o);
+    if (!array_key_exists('anulados', $o) && $mostrar_anulados) {
+        $p['anulados'] = '1';
+    }
     return '?' . http_build_query($p);
 };
 $prev_ts = strtotime('-1 month', $primer_dia);
 $next_ts = strtotime('+1 month', $primer_dia);
 $url_prev = $qs(['mes' => date('m', $prev_ts), 'anio' => date('Y', $prev_ts)]);
 $url_next = $qs(['mes' => date('m', $next_ts), 'anio' => date('Y', $next_ts)]);
-$url_hoy  = '?' . http_build_query(['vista' => $vista]);
+$url_hoy  = $qs(['mes' => date('m'), 'anio' => date('Y')]);
 
 // ── 6. Datos de detalle para el panel lateral (JSON) ─────────────────────
 $js_items = [];
 foreach ($items as $id => $it) {
     $dias_l = [];
     foreach ($it['dias'] as $dia => $dd) {
-        $f = date('d/m', strtotime("+{$dias_off[$dia]} days", strtotime($it['inicio'])));
+        $f = date('d/m', strtotime(fecha_de_dia($it['semana'], $dia)));
         $v = $es_cob ? formatCurrency($dd['ef'] + $dd['tr']) : ($dd['min'] > 0 ? formatHoras($dd['min']) : '–');
-        $dias_l[] = [$dias_nom[$dia] . ' ' . $f, $v];
+        $dias_l[] = [DIAS_LBL[$dia] . ' ' . $f, $v];
     }
+    $liq = $it['liq'];
     if ($es_cob) {
-        $comision = ($it['ef'] + $it['tr']) * $it['pct'] / 100;
         $lineas = [
-            ['Efectivo', formatCurrency($it['ef'])],
-            ['Transferencia', formatCurrency($it['tr'])],
-            ['Gastos', formatCurrency($it['gm'])],
-            ['Comisión ' . rtrim(rtrim(number_format($it['pct'], 2, ',', ''), '0'), ',') . '%', formatCurrency($comision)],
+            ['Efectivo', formatCurrency($liq['efectivo'])],
+            ['Transferencia', formatCurrency($liq['transferencia'])],
+            ['Gastos', formatCurrency($liq['gastos'])],
+            ['Comisión ' . rtrim(rtrim(number_format($liq['pct'], 2, ',', ''), '0'), ',') . '%', formatCurrency($liq['comision'])],
         ];
         $url_ver = 'ver_cierre.php?id=' . $id;
         $url_edit = null;
     } else {
         $lineas = [
-            ['Horas totales', formatHoras($it['min'])],
-            ['Valor hora', formatCurrency($it['vh'])],
+            ['Horas totales', formatHoras($liq['minutos'])],
+            ['Valor hora', formatCurrency($liq['valor_hora'])],
         ];
+        // Los ajustes se muestran como en el recibo (solo si hay)
+        if ($liq['extras'] > 0)    $lineas[] = ['Ingresos extra', formatCurrency($liq['extras'])];
+        if ($liq['descuento'] > 0) $lineas[] = ['Descuentos / adelantos', '− ' . formatCurrency($liq['descuento'])];
         $url_ver = 'liquidar_horas.php?id=' . $id . '&export=1';
         $url_edit = 'cargar_horas.php?id=' . $id;
     }
@@ -140,7 +195,7 @@ foreach ($items as $id => $it) {
         'id' => $id,
         'kicker' => $es_cob ? 'Cobranza' : 'Jornales',
         'nombre' => $it['nombre'],
-        'semana' => date('d/m/Y', strtotime($it['inicio'])),
+        'semana' => date('d/m/Y', strtotime($it['semana'])),
         'total' => formatCurrency($it['total']),
         'dias' => $dias_l,
         'lineas' => $lineas,
@@ -148,6 +203,7 @@ foreach ($items as $id => $it) {
         'verLbl' => $es_cob ? 'Ver liquidación' : 'Ver recibo',
         'editar' => $url_edit,
         'puedeEliminar' => $es_admin_h,
+        'version' => $it['version'],
     ];
 }
 
@@ -156,14 +212,30 @@ $semanas = [];
 for ($ts = $grid_ini; $ts <= $grid_fin; $ts = strtotime('+7 days', $ts)) {
     $semanas[] = date('Y-m-d', $ts);
 }
+// Vista Semanas: una celda por semana y nombre. Si una semana tiene más de un cierre del mismo nombre
+// (por ejemplo, uno cargado "día por día" aparte) la celda los suma y se abre el primero.
+$celdas = [];        // lunes => nombre => ['id', 'ids', 'total', 'min', 'medida']
 $nombres_mes = [];
+$max_medida = 0;
 foreach ($semanas as $lunes) {
-    foreach ($por_semana[$lunes] ?? [] as $id) $nombres_mes[$items[$id]['nombre']] = true;
+    foreach ($por_semana[$lunes] ?? [] as $id) {
+        $it = $items[$id];
+        $n = $it['nombre'];
+        $nombres_mes[$n] = true;
+        if (!isset($celdas[$lunes][$n])) {
+            $celdas[$lunes][$n] = ['id' => $id, 'ids' => [], 'total' => 0.0, 'min' => 0, 'medida' => 0.0];
+        }
+        $c = &$celdas[$lunes][$n];
+        $c['ids'][]   = $id;
+        $c['total']  += $it['total'];
+        $c['min']    += $it['min'];
+        $c['medida'] += $it['medida'];
+        unset($c);
+    }
+    foreach ($celdas[$lunes] ?? [] as $c) $max_medida = max($max_medida, $c['medida']);
 }
 $nombres_mes = array_keys($nombres_mes);
 sort($nombres_mes);
-$max_medida = 0;
-foreach ($semanas as $lunes) foreach ($por_semana[$lunes] ?? [] as $id) $max_medida = max($max_medida, $items[$id]['medida']);
 
 $titulo_h1 = $es_cob ? 'Historial de cobranzas' : 'Historial de jornales';
 $nueva_url = $es_cob ? 'cargar.php' : 'cargar_horas.php';
@@ -190,15 +262,20 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
             <span class="imp-dialog-icon">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
             </span>
-            <div class="dialog-title">¿Eliminar liquidación?</div>
-            <div class="dialog-body">Esta acción es <strong>permanente</strong> y no se puede deshacer. Se eliminarán todos los detalles asociados a este cierre.</div>
-            <!-- Eliminar es una acción POST con token CSRF (nunca un enlace) -->
-            <form method="POST" action="eliminar_cierre.php" class="dialog-actions" data-no-loading>
+            <div class="dialog-title">¿Anular liquidación?</div>
+            <div class="dialog-body">Los datos se conservarán para auditoría y podrán restaurarse desde el historial. Indicá el motivo de la anulación.</div>
+            <form method="POST" action="anular_cierre.php" class="dialog-actions" data-no-loading>
                 <?= csrf_field() ?>
+                <?= form_token() ?>
                 <input type="hidden" name="id" id="deleteId" value="">
+                <input type="hidden" name="version" id="deleteVersion" value="">
                 <input type="hidden" name="from" value="<?= $es_cob ? 'cobranzas' : 'horas' ?>">
+                <label class="field" style="flex:1 1 100%;">
+                    <span class="imp-label">Motivo (10–255 caracteres)</span>
+                    <textarea name="motivo" minlength="10" maxlength="255" required class="input on-light"></textarea>
+                </label>
                 <button type="button" class="btn btn-secondary" style="min-height:44px;" id="deleteCancel">Cancelar</button>
-                <button type="submit" class="btn btn-danger" style="min-height:44px;">Sí, eliminar</button>
+                <button type="submit" class="btn btn-danger" style="min-height:44px;">Sí, anular</button>
             </form>
         </div>
     </div>
@@ -227,6 +304,9 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
                     </div>
                     <?php if (!es_consulta()): ?>
                     <a href="<?= $nueva_url ?>" class="btn btn-primary imp-btn-today">Nueva carga</a>
+                    <?php endif; ?>
+                    <?php if ($es_admin_h): ?>
+                    <a href="registro_cambios.php" class="btn btn-secondary">Registro de cambios</a>
                     <?php endif; ?>
                 </div>
             </div>
@@ -281,7 +361,7 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
                                     <?php if (!empty($por_semana[$lunes])): ?>
                                         <div class="imp-cal-chips">
                                             <?php foreach ($por_semana[$lunes] as $id): $it = $items[$id]; ?>
-                                                <button type="button" class="imp-cal-chip <?= $es_cob ? '' : 'sage' ?>" data-id="<?= $id ?>" data-search="<?= e(mb_strtolower($it['nombre'] . ' ' . date('d/m/Y', strtotime($it['inicio'])))) ?>">
+                                                <button type="button" class="imp-cal-chip <?= $es_cob ? '' : 'sage' ?>" data-id="<?= $id ?>" data-search="<?= e(mb_strtolower($it['nombre'] . ' ' . date('d/m/Y', strtotime($it['semana'])))) ?>">
                                                     <span class="dot"><?= e(mb_substr($it['nombre'], 0, 1)) ?></span>
                                                     <span class="nm"><?= e($it['nombre']) ?></span>
                                                     <span class="amt"><?= e($es_cob ? montoCorto($it['total']) : formatHoras($it['min'])) ?></span>
@@ -306,13 +386,14 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
                                         <tr data-week="<?= $lunes ?>">
                                             <td class="lbl"><?= date('d/m', strtotime($lunes)) ?></td>
                                             <?php foreach ($nombres_mes as $n):
-                                                $celda = null;
-                                                foreach ($por_semana[$lunes] ?? [] as $id) if ($items[$id]['nombre'] === $n) { $celda = $items[$id]; break; }
+                                                $celda = $celdas[$lunes][$n] ?? null;
                                                 $nivel = ($celda && $max_medida > 0) ? max(1, min(4, (int)ceil($celda['medida'] / $max_medida * 4))) : 0;
                                             ?>
                                                 <td>
                                                     <?php if ($celda): ?>
-                                                        <button type="button" class="imp-sem-cell lv<?= $nivel ?>" data-id="<?= $celda['id'] ?>" data-search="<?= e(mb_strtolower($celda['nombre'] . ' ' . date('d/m/Y', strtotime($celda['inicio'])))) ?>">
+                                                        <button type="button" class="imp-sem-cell lv<?= $nivel ?>" data-id="<?= $celda['id'] ?>"
+                                                                <?= count($celda['ids']) > 1 ? 'title="' . count($celda['ids']) . ' cierres sumados; se abre el primero"' : '' ?>
+                                                                data-search="<?= e(mb_strtolower($n . ' ' . date('d/m/Y', strtotime($lunes)))) ?>">
                                                             <b><?= e($es_cob ? montoCorto($celda['total']) : formatHoras($celda['min'])) ?></b>
                                                             <small><?= e($es_cob ? 'cobrado' : montoCorto($celda['total'])) ?></small>
                                                         </button>
@@ -328,6 +409,50 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
                         </div>
                     <?php endif; ?>
 
+                    <?php if ($es_admin_h): ?>
+                        <div style="margin-top:16px;">
+                            <a class="btn btn-secondary" href="<?= e($qs(['anulados' => $mostrar_anulados ? null : '1'])) ?>">
+                                <?= $mostrar_anulados ? 'Ocultar anulados' : 'Ver anulados' ?>
+                            </a>
+                        </div>
+                        <?php if ($mostrar_anulados): ?>
+                            <section class="imp-section" style="margin-top:16px;">
+                                <h2>Cierres anulados de <?= e($meses_es[$mes] . ' ' . $anio) ?></h2>
+                                <?php if (!$cierres_anulados): ?>
+                                    <p class="imp-empty">No hay cierres anulados en este mes.</p>
+                                <?php else: ?>
+                                    <div style="overflow-x:auto;">
+                                        <table class="imp-sem-table">
+                                            <thead><tr><th>Entidad</th><th>Semana</th><th>Anulado</th><th>Motivo</th><th>Restaurar</th></tr></thead>
+                                            <tbody>
+                                                <?php foreach ($cierres_anulados as $anulado): ?>
+                                                    <tr>
+                                                        <td><?= e($anulado['zona']) ?></td>
+                                                        <td><?= e(date('d/m/Y', strtotime($anulado['fecha_inicio']))) ?></td>
+                                                        <td><?= e($anulado['anulado_en'] ?? '') ?></td>
+                                                        <td><?= e($anulado['motivo_anulacion'] ?? '') ?></td>
+                                                        <td>
+                                                            <form method="POST" action="restaurar_cierre.php" data-no-loading>
+                                                                <?= csrf_field() ?>
+                                                                <input type="hidden" name="id" value="<?= (int)$anulado['id'] ?>">
+                                                                <input type="hidden" name="version" value="<?= (int)$anulado['version'] ?>">
+                                                                <input type="hidden" name="from" value="<?= $es_cob ? 'cobranzas' : 'horas' ?>">
+                                                                <input type="hidden" name="mes" value="<?= $mes ?>">
+                                                                <input type="hidden" name="anio" value="<?= $anio ?>">
+                                                                <input class="input on-light" type="text" name="motivo" minlength="10" maxlength="255" required placeholder="Motivo (10–255 caracteres)">
+                                                                <button type="submit" class="btn btn-primary" style="margin-top:6px;">Restaurar</button>
+                                                            </form>
+                                                        </td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                <?php endif; ?>
+                            </section>
+                        <?php endif; ?>
+                    <?php endif; ?>
+
                     <?php if ($n_mes === 0): ?>
                         <p class="imp-empty" style="text-align:left;">No hay liquidaciones registradas en este mes.</p>
                     <?php endif; ?>
@@ -340,7 +465,7 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
                         </span>
                         <h3>Elegí un cierre</h3>
-                        <p>Tocá cualquier <?= $item_lbl ?> del calendario para ver el detalle, abrir el PDF o eliminarlo.</p>
+                        <p>Tocá cualquier <?= $item_lbl ?> del calendario para ver el detalle, abrir el PDF o anularlo.</p>
                     </div>
                     <div id="selHas" class="imp-sel-has" hidden>
                         <span class="imp-kicker" id="selKicker"></span>
@@ -355,7 +480,7 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
                         <div class="imp-sel-actions">
                             <a id="selVer" href="#" target="_blank" class="btn btn-primary"></a>
                             <a id="selEditar" href="#" class="btn imp-btn-ghost-dark" hidden>Editar</a>
-                            <button type="button" id="selEliminar" class="btn imp-btn-danger-dark" hidden>Eliminar</button>
+                            <button type="button" id="selEliminar" class="btn imp-btn-danger-dark" hidden>Anular</button>
                         </div>
                     </div>
                 </aside>
@@ -423,6 +548,7 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
         // --- Modal de confirmación ---
         function openModal(id) {
             document.getElementById('deleteId').value = id;
+            document.getElementById('deleteVersion').value = ITEMS[id].version;
             document.getElementById('deleteModal').hidden = false;
             document.body.style.overflow = 'hidden';
         }

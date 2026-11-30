@@ -14,8 +14,14 @@ AcceptPathInfo Off
     RedirectMatch 404 "(^|/)\.git(/|$)"
 </IfModule>
 
-# Bloquear archivos sensibles por extensión
-<FilesMatch "\.(env|sql|log|sh|bak|md|lock)$">
+# Las dependencias de desarrollo (Composer: PHPUnit) no se sirven por web ni se suben a producción.
+# La excepción es assets/vendor/, donde están las librerías propias del sitio (lucide, html2pdf).
+<IfModule mod_alias.c>
+    RedirectMatch 404 "^(?!.*/assets/vendor/).*/vendor(/|$)"
+</IfModule>
+
+# Bloquear archivos sensibles por extensión (.env.example incluido)
+<FilesMatch "\.(env|sql|log|sh|bak|md|lock|example)$">
     Require all denied
 </FilesMatch>
 

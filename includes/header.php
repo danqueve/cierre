@@ -16,6 +16,13 @@ $menu = [
 ];
 if ($es_admin) {
     $menu[] = ['crear_usuario.php', 'Usuarios', ['crear_usuario.php'], '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>'];
+    $menu[] = ['catalogos.php', 'Catálogos', ['catalogos.php'], '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.42 1.42-.06-.06A1.7 1.7 0 0 0 16.44 18a1.7 1.7 0 0 0-1 .6l-.09.09V21h-2v-2.31l-.09-.09a1.7 1.7 0 0 0-1-.6 1.7 1.7 0 0 0-1.88.34l-.06.06-1.42-1.42.06-.06A1.7 1.7 0 0 0 9.3 15a1.7 1.7 0 0 0-.6-1H6v-2h2.7l.09-.09a1.7 1.7 0 0 0 .6-1 1.7 1.7 0 0 0-.34-1.88l-.06-.06 1.42-1.42.06.06A1.7 1.7 0 0 0 12.33 8a1.7 1.7 0 0 0 1-.6l.09-.09V5h2v2.31l.09.09a1.7 1.7 0 0 0 1 .6 1.7 1.7 0 0 0 1.88-.34l.06-.06 1.42 1.42-.06.06A1.7 1.7 0 0 0 19.4 11a1.7 1.7 0 0 0 .6 1H22v2h-1.7l-.09.09a1.7 1.7 0 0 0-.81.91z"></path>'];
+    $menu[] = ['revision_datos.php', 'Revisión de datos', ['revision_datos.php'], '<path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>'];
+    $menu[] = ['registro_cambios.php', 'Registro de cambios', ['registro_cambios.php'], '<path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-3 3"></path>'];
+}
+if (in_array($_SESSION['role'] ?? '', ['admin', 'supervisor'], true)) {
+    $menu[] = ['rendiciones.php', 'Rendiciones', ['rendiciones.php'], '<path d="M3 3v18h18"></path><path d="M7 14l4-4 4 4 5-7"></path>'];
+    $menu[] = ['semanas.php', 'Semanas', ['semanas.php'], '<rect x="3" y="4" width="18" height="17" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>'];
 }
 // Usuario de consulta: solo el historial de liquidaciones de cobradores
 if (es_consulta()) {

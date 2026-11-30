@@ -3,10 +3,11 @@ require __DIR__ . '/includes/db.php';
 requiere_login();
 
 $id = (int)($_GET['id'] ?? 0);
+$esquemaActual = esquema_version($pdo);
 
-// Si no se pasa un ID, buscamos el último cierre cargado
+// Si no se pasa un ID, buscamos la última cobranza cargada
 if ($id == 0) {
-    $stmtLast = $pdo->query("SELECT id FROM cierres_semanales ORDER BY id DESC LIMIT 1");
+    $stmtLast = $pdo->query("SELECT c.id FROM cierres_semanales c WHERE " . sql_tipo($pdo, 'cobranza') . " ORDER BY c.id DESC LIMIT 1");
     $lastEntry = $stmtLast->fetch();
     if ($lastEntry) {
         $id = $lastEntry['id'];
@@ -14,11 +15,21 @@ if ($id == 0) {
 }
 
 // Obtener cabecera
-$stmt = $pdo->prepare("SELECT * FROM cierres_semanales WHERE id = ?");
+if ($esquemaActual >= 4) {
+    $stmt = $pdo->prepare(
+        'SELECT c.*, creador.username AS creado_por_nombre, editor.username AS actualizado_por_nombre
+           FROM cierres_semanales c
+           LEFT JOIN usuarios creador ON creador.id = c.creado_por
+           LEFT JOIN usuarios editor ON editor.id = c.actualizado_por
+          WHERE c.id = ?'
+    );
+} else {
+    $stmt = $pdo->prepare('SELECT * FROM cierres_semanales WHERE id = ?');
+}
 $stmt->execute([$id]);
 $cierre = $stmt->fetch();
 
-if (!$cierre) {
+if (!$cierre || (isset($cierre['vigente']) && (int)$cierre['vigente'] !== 1)) {   // inexistente o anulado
     die("
         <div style='font-family: sans-serif; text-align: center; padding-top: 50px; color: #333;'>
             <h2>⚠️ Cierre no encontrado</h2>
@@ -27,10 +38,11 @@ if (!$cierre) {
         </div>
     ");
 }
+$semanaCerrada = semana_esta_cerrada($pdo, semana_lunes((string)$cierre['fecha_inicio']));
 
-// Usuario de consulta: solo liquidaciones de cobradores (no jornales ni empleados administrativos)
-if (es_consulta() && ((float)$cierre['valor_hora'] > 0 || in_array($cierre['zona'], ['Alejandro', 'Lourdes', 'Maxi'], true))) {
-    header("Location: historial.php");
+// Un jornal no es una liquidación de cobrador: el usuario de consulta no lo ve y el resto va a su recibo
+if (tipo_de_cierre($cierre) === 'jornal') {
+    header('Location: ' . (es_consulta() ? 'historial.php' : 'liquidar_horas.php?id=' . (int)$cierre['id']));
     exit;
 }
 
@@ -43,28 +55,28 @@ $stmtDet = $pdo->prepare("
 $stmtDet->execute([$id]);
 $detalles = $stmtDet->fetchAll();
 
-// --- CÁLCULOS ---
-$totalEf = 0; 
-$totalTr = 0; 
-$totalGasto = 0;
+// --- CÁLCULOS (includes/calculos.php: una sola fórmula para todas las pantallas) ---
+$liq = liquidar_cobranza($detalles, $cierre['saldo_favor'], $cierre['descuento_creditos'], $cierre['porcentaje_comision']);
 
-foreach($detalles as $d) {
-    $totalEf += $d['efectivo'];
-    $totalTr += $d['transferencia'];
-    $totalGasto += $d['gasto_monto'];
+$totalEf           = $liq['efectivo'];
+$totalTr           = $liq['transferencia'];
+$totalGasto        = $liq['gastos'];
+$totalCobrado      = $liq['bruto'];
+$pctComision       = $liq['pct'];
+$pctTxt            = rtrim(rtrim(number_format($pctComision, 2, ',', ''), '0'), ',');
+$comision          = $liq['comision'];
+$saldoFavor        = $liq['saldo_favor'];
+$descuentoCreditos = $liq['descuento'];
+$sueldoCobrador    = $liq['a_cobrar'];
+$netoRendir        = $liq['neto_rendir'];
+$rendicion = null;
+if ($esquemaActual >= ESQUEMA_RENDICIONES) {
+    $stmtRendicion = $pdo->prepare('SELECT * FROM rendiciones WHERE cierre_id = ?');
+    $stmtRendicion->execute([(int)$cierre['id']]);
+    $rendicion = $stmtRendicion->fetch() ?: null;
 }
 
-$totalCobrado = $totalEf + $totalTr;
-$pctComision = (float)($cierre['porcentaje_comision'] ?? 6);
-$pctTxt = rtrim(rtrim(number_format($pctComision, 2, ',', ''), '0'), ',');
-$comision = $totalCobrado * $pctComision / 100;
-$saldoFavor = $cierre['saldo_favor'];
-$descuentoCreditos = $cierre['descuento_creditos'] ?? 0;
-
-$sueldoCobrador = ($comision + $saldoFavor) - ($totalGasto + $descuentoCreditos);
-$netoRendir = $totalCobrado - ($comision + $saldoFavor) + $descuentoCreditos;
-
-$dias_nom = ['LUNES' => 'Lunes', 'MARTES' => 'Martes', 'MIERCOLES' => 'Miércoles', 'JUEVES' => 'Jueves', 'VIERNES' => 'Viernes', 'SABADO' => 'Sábado'];
+$dias_nom = DIAS_LBL;
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -109,11 +121,20 @@ $dias_nom = ['LUNES' => 'Lunes', 'MARTES' => 'Martes', 'MIERCOLES' => 'Miércole
                         <h1>Liquidación semanal de cobranza</h1>
                         <span class="sheet-sub">Gestión de zona: <strong><?= htmlspecialchars($cierre['zona']) ?></strong></span>
                     </div>
+                    <?php if ($semanaCerrada): ?>
+                        <p class="tag tag-accent-2">Semana cerrada</p>
+                    <?php endif; ?>
 
                     <div class="sheet-info">
                         <div><small>Semana del</small><strong><?= date('d/m/Y', strtotime($cierre['fecha_inicio'])) ?></strong></div>
                         <div><small>Fecha emisión</small><strong><?= date('d/m/Y') ?></strong></div>
                         <div><small>Usuario</small><strong><?= htmlspecialchars($_SESSION['username'] ?? 'Admin') ?></strong></div>
+                        <?php if ($esquemaActual >= 4): ?>
+                            <div><small>Cargó</small><strong><?= e($cierre['creado_por_nombre'] ?? 'No registrado') ?></strong></div>
+                            <?php if (!empty($cierre['actualizado_en'])): ?>
+                                <div><small>Última modificación</small><strong><?= e($cierre['actualizado_por_nombre'] ?? 'Usuario sin registro') ?> · <?= e($cierre['actualizado_en']) ?></strong></div>
+                            <?php endif; ?>
+                        <?php endif; ?>
                     </div>
 
                     <div class="sheet-table-wrap">
@@ -182,6 +203,54 @@ $dias_nom = ['LUNES' => 'Lunes', 'MARTES' => 'Martes', 'MIERCOLES' => 'Miércole
                             <div class="sheet-grand"><strong>TOTAL FINAL</strong><span><?= formatCurrency($netoRendir) ?></span></div>
                         </div>
                     </div>
+
+                    <?php if ($esquemaActual >= ESQUEMA_RENDICIONES): ?>
+                        <?php
+                        $diferenciaRendicion = $rendicion
+                            ? conciliar_rendicion(
+                                $rendicion['efectivo_rendido'],
+                                $rendicion['transferencias_verificadas'],
+                                $liq['efectivo_a_rendir'],
+                                $liq['transferencia']
+                            )
+                            : null;
+                        $rendicionDesactualizada = $rendicion
+                            && (int)$rendicion['version_cierre'] !== (int)$cierre['version'];
+                        ?>
+                        <div class="sheet-box" style="margin-top:12px;">
+                            <h4>Rendición de la empresa</h4>
+                            <?php if (!$rendicion): ?>
+                                <p>Pendiente de registrar.</p>
+                            <?php else: ?>
+                                <div class="sheet-line">
+                                    <span>Estado</span>
+                                    <strong><?= $rendicionDesactualizada || $rendicion['estado'] !== 'conciliada'
+                                        ? 'Pendiente de revisión'
+                                        : ($liq['efectivo_a_rendir'] < 0 ? 'Empresa debe al cobrador' : 'Conciliada') ?></strong>
+                                </div>
+                                <div class="sheet-line"><span>Efectivo rendido</span><span><?= formatCurrency($rendicion['efectivo_rendido']) ?></span></div>
+                                <div class="sheet-line"><span>Transferencias verificadas</span><span><?= formatCurrency($rendicion['transferencias_verificadas']) ?></span></div>
+                                <div class="sheet-line"><span>Diferencia actual</span><strong><?= formatCurrency($diferenciaRendicion['diferencia']) ?></strong></div>
+                                <?php if ($rendicionDesactualizada): ?>
+                                    <p>La liquidación cambió después de esta rendición.</p>
+                                <?php endif; ?>
+                                <?php if (!empty($rendicion['motivo_conciliacion'])): ?>
+                                    <p class="sheet-line-note">Motivo de conciliación: <?= e($rendicion['motivo_conciliacion']) ?></p>
+                                <?php endif; ?>
+                                <?php if (
+                                    !$rendicionDesactualizada
+                                    && $rendicion['estado'] === 'conciliada'
+                                    && !empty($cierre['creado_por'])
+                                    && (int)$rendicion['conciliada_por'] === (int)$cierre['creado_por']
+                                ): ?>
+                                    <p class="sheet-line-note">Aviso: quien cargó la liquidación también registró su conciliación.</p>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                            <?php if (in_array($_SESSION['role'] ?? '', ['admin', 'supervisor'], true)): ?>
+                                <a class="btn btn-secondary no-print" href="rendiciones.php?lunes=<?= rawurlencode(semana_lunes($cierre['fecha_inicio'])) ?>">Ir a rendiciones</a>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
 
                     <span class="sheet-note">* Los gastos fueron descontados del sueldo del cobrador.</span>
 
