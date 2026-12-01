@@ -35,3 +35,17 @@ Hay dos criterios. Los dos miden lo mismo; solo cambia el mes al que se asigna c
 ## Exportación a CSV
 
 Para Excel en castellano: UTF-8 con BOM, separador `;`, coma decimal, dos decimales y sin separador de miles (Excel lo toma como número). Los textos que empiezan con `=`, `+`, `-` o `@` se neutralizan con un apóstrofo para que no se interpreten como fórmulas. El archivo sale de las mismas funciones que la pantalla (`includes/reportes_bd.php`): los números nunca difieren.
+
+## Cierre de semana (pantalla *Semanas*, solo administrador)
+
+Una semana cerrada no admite cambios; solo un administrador la reabre, con un motivo. Para cerrarla tiene que haber terminado (desde el lunes siguiente) y cumplir esto:
+
+| Control | Regla |
+|---|---|
+| Rendiciones | Cada cobranza de la semana tiene su rendición **conciliada** y vigente (si la liquidación cambió después, vuelve a pendiente). **Bloquea.** |
+| Horarios de jornales | Ningún turno de más de **20 horas** ni con la entrada o la salida incompleta. **Bloquea.** Los turnos de hasta 20 horas son normales en el negocio. |
+| Zonas sin actividad | No todas las zonas operan todas las semanas. Las zonas activas sin cobranza **no bloquean**: el administrador tiene que **confirmar que no tuvieron actividad** (una casilla con la lista de zonas) y esa lista queda guardada en la auditoría. |
+
+**Conciliación:** la diferencia tiene que ser exacta ($0). Una diferencia distinta de cero se puede conciliar, solo un administrador, con un motivo de 10 a 255 caracteres. La tolerancia se revisa después de 4 a 6 semanas de rendiciones reales, con las diferencias que quedaron registradas.
+
+**Semanas anteriores a la puesta en marcha:** no tienen rendiciones cargadas y **se dejan abiertas** (decisión del negocio: no se cierran en bloque ni se fija una fecha de corte). El cierre se usa desde las semanas nuevas, que sí llevan su rendición.

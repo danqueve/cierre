@@ -20,7 +20,8 @@ const DIAS_CORTO = ['LUNES' => 'Lu', 'MARTES' => 'Ma', 'MIERCOLES' => 'Mi', 'JUE
 
 /** Porcentaje de comisión cuando el cierre no trae uno propio. */
 const COMISION_DEFAULT = 6.0;
-const MAX_MINUTOS_TURNO = 840;
+/** Turno más largo que se acepta al cargar y que el cierre de semana no marca como sospechoso: 20 horas (hay turnos así). */
+const MAX_MINUTOS_TURNO = 1200;
 
 // ═══════════════════════════════════════════════════════
 //  DINERO

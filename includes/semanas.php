@@ -112,7 +112,7 @@ function checklist_cierre_semana(PDO $pdo, string $fecha): array
                 'salida' => $salida,
                 'motivo' => $minutos === null
                     ? 'Horario incompleto o cruce de medianoche sin marcar'
-                    : 'El turno supera 14 horas',
+                    : 'El turno supera ' . (int)(MAX_MINUTOS_TURNO / 60) . ' horas',
             ];
         }
     }
@@ -133,9 +133,10 @@ function checklist_cierre_semana(PDO $pdo, string $fecha): array
     }
 
     $semanaCompleta = sumar_dias($lunes, 7) <= date('Y-m-d');
+    // Las zonas activas sin cierre NO bloquean: no todas las zonas operan todas las semanas. El administrador tiene que
+    // confirmar al cerrar que esas zonas no tuvieron actividad (ver cerrar_semana) y la confirmación queda auditada.
     $bloqueada = !$semanaCompleta
         || !$rendicionesDisponibles
-        || $zonasFaltantes !== []
         || $horariosSospechosos !== []
         || ($rendicionesPendientes !== null && $rendicionesPendientes !== []);
 
@@ -143,6 +144,7 @@ function checklist_cierre_semana(PDO $pdo, string $fecha): array
         'fecha_inicio' => $lunes,
         'semana_completa' => $semanaCompleta,
         'zonas_faltantes' => $zonasFaltantes,
+        'requiere_confirmar_zonas' => $zonasFaltantes !== [],
         'horarios_sospechosos' => $horariosSospechosos,
         'rendiciones_disponibles' => $rendicionesDisponibles,
         'rendiciones_pendientes' => $rendicionesPendientes,
@@ -164,7 +166,11 @@ function snapshot_estado_semana(array $estado): array
     ];
 }
 
-function cerrar_semana(PDO $pdo, string $fecha, int $versionEsperada): void
+/**
+ * Cierra la semana. Si hay zonas activas sin cierre, hace falta $confirmaZonasSinActividad = true (el administrador
+ * confirma que no operaron esa semana); las zonas que quedaron sin actividad se guardan en la auditoría.
+ */
+function cerrar_semana(PDO $pdo, string $fecha, int $versionEsperada, bool $confirmaZonasSinActividad = false): void
 {
     if ($versionEsperada < 0) {
         throw new InvalidArgumentException('La versión de la semana no es válida.');
@@ -186,6 +192,10 @@ function cerrar_semana(PDO $pdo, string $fecha, int $versionEsperada): void
         if ($checklist['bloqueada']) {
             throw new RuntimeException('No se puede cerrar: el checklist tiene elementos pendientes o controles aún no disponibles.');
         }
+        $zonasSinActividad = array_map(static fn (array $z): string => (string)$z['nombre'], $checklist['zonas_faltantes']);
+        if ($zonasSinActividad !== [] && !$confirmaZonasSinActividad) {
+            throw new RuntimeException('Hay zonas activas sin cierre. Confirmá que no tuvieron actividad esa semana para poder cerrarla.');
+        }
         $usuarioId = (int)($_SESSION['user_id'] ?? 0);
         if ($usuarioId < 1) {
             throw new RuntimeException('La sesión no identifica al administrador que cierra la semana.');
@@ -201,7 +211,13 @@ function cerrar_semana(PDO $pdo, string $fecha, int $versionEsperada): void
         $st = $pdo->prepare('SELECT * FROM semanas_estado WHERE fecha_inicio = ?');
         $st->execute([$lunes]);
         $despues = $st->fetch();
-        auditar($pdo, 'cerrar_semana', 'semana', null, $antes, snapshot_estado_semana($despues), 'Checklist completo');
+        $detalleDespues = snapshot_estado_semana($despues);
+        $motivo = 'Checklist completo';
+        if ($zonasSinActividad !== []) {
+            $detalleDespues['zonas_sin_actividad_confirmadas'] = $zonasSinActividad;
+            $motivo = 'Checklist completo; zonas sin actividad confirmadas: ' . implode(', ', $zonasSinActividad);
+        }
+        auditar($pdo, 'cerrar_semana', 'semana', null, $antes, $detalleDespues, $motivo);
         if ($transaccionPropia) {
             $pdo->commit();
         }

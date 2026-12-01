@@ -18,6 +18,14 @@ final class JornalTest extends TestCase
         $this->assertSame($esperado, minutos_turno($entrada, $salida, $cruza));
     }
 
+    public function test_el_turno_maximo_aceptado_es_de_20_horas(): void
+    {
+        $this->assertSame(20 * 60, MAX_MINUTOS_TURNO);
+        $this->assertFalse(minutos_turno('08:00', '04:00', true) > MAX_MINUTOS_TURNO, '20 h justas se aceptan');
+        $this->assertTrue(minutos_turno('08:00', '04:01', true) > MAX_MINUTOS_TURNO, '20 h 1 min ya es sospechoso');
+        $this->assertFalse(minutos_turno('08:16', '23:25', false) > MAX_MINUTOS_TURNO, 'un turno de 15 h es válido');
+    }
+
     public static function turnos(): array
     {
         return [

@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (($_POST['confirmar'] ?? '') !== '1') {
                 throw new InvalidArgumentException('Confirmá que revisaste el checklist antes de cerrar.');
             }
-            cerrar_semana($pdo, $lunesPost, $version);
+            cerrar_semana($pdo, $lunesPost, $version, ($_POST['confirmar_zonas'] ?? '') === '1');
             flash_set('La semana quedó cerrada y el cambio se registró en auditoría.');
         } elseif ($accion === 'reabrir') {
             $motivo = is_string($_POST['motivo'] ?? null) ? $_POST['motivo'] : '';
@@ -120,6 +120,7 @@ $flash = flash_get();
                     <ul>
                         <?php foreach ($checklist['zonas_faltantes'] as $zona): ?><li><?= e($zona['nombre']) ?></li><?php endforeach; ?>
                     </ul>
+                    <p>No todas las zonas operan todas las semanas. Estas no tienen cobranza cargada: para cerrar la semana hay que confirmar que no tuvieron actividad, y la confirmación queda registrada.</p>
                 <?php else: ?>
                     <p>No faltan cierres de cobranza en zonas activas.</p>
                 <?php endif; ?>
@@ -138,7 +139,7 @@ $flash = flash_get();
                         <?php endforeach; ?>
                     </ul>
                 <?php else: ?>
-                    <p>No se detectaron horarios incompletos ni mayores a 14 horas.</p>
+                    <p>No se detectaron horarios incompletos ni mayores a <?= (int)(MAX_MINUTOS_TURNO / 60) ?> horas.</p>
                 <?php endif; ?>
             </div>
 
@@ -178,6 +179,9 @@ $flash = flash_get();
                     <input type="hidden" name="accion" value="cerrar">
                     <input type="hidden" name="lunes" value="<?= e($lunes) ?>">
                     <input type="hidden" name="version" value="<?= $versionActual ?>">
+                    <?php if ($checklist['requiere_confirmar_zonas']): ?>
+                        <label><input type="checkbox" name="confirmar_zonas" value="1" required> Confirmo que estas zonas no tuvieron actividad esta semana: <?= e(implode(', ', array_column($checklist['zonas_faltantes'], 'nombre'))) ?>.</label>
+                    <?php endif; ?>
                     <label><input type="checkbox" name="confirmar" value="1" required> Confirmo que revisé el checklist completo.</label>
                     <button class="btn btn-primary" type="submit">Cerrar semana</button>
                 </form>

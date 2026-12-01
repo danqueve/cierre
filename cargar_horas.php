@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errores[] = DIAS_LBL[$dia] . ': marcá cruza medianoche si la salida corresponde al día siguiente.';
         }
         if ($minutos !== null && $minutos > MAX_MINUTOS_TURNO) {
-            $errores[] = DIAS_LBL[$dia] . ': el turno supera 14 horas.';
+            $errores[] = DIAS_LBL[$dia] . ': el turno supera ' . (int)(MAX_MINUTOS_TURNO / 60) . ' horas.';
         }
         $horarios[$dia] = [$entrada, $salida, $cruza];
     }
