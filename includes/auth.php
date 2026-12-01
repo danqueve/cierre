@@ -12,8 +12,59 @@ const ROLES = [
     'consulta'   => 'Solo liquidaciones',
 ];
 
-/** Páginas que puede abrir el usuario de consulta (solo ver liquidaciones de cobradores). */
-const PAGINAS_CONSULTA = ['historial.php', 'ver_cierre.php', 'cambiar_password.php', 'index.php', 'logout.php'];
+/**
+ * Matriz de permisos: acción => roles que pueden hacerla. Es la única fuente de verdad de "quién puede qué":
+ * las páginas, el menú y los botones preguntan con puede() / requiere_permiso(), nunca comparan roles a mano.
+ *
+ *  - consulta:   solo ve las liquidaciones de los cobradores.
+ *  - supervisor: carga cobranzas y jornales, registra rendiciones y mira reportes.
+ *  - admin:      todo lo anterior, más conciliar, anular, cerrar y reabrir semanas, catálogos, usuarios y auditoría.
+ */
+const PERMISOS = [
+    'liquidaciones.ver'     => ['admin', 'supervisor', 'consulta'],   // historial de cobranzas y liquidación de cada cierre
+    'jornales.ver'          => ['admin', 'supervisor'],               // historial de horas y recibos de jornales
+    'cargar'                => ['admin', 'supervisor'],               // cargar y editar cobranzas y jornales (semana abierta)
+    'reportes.ver'          => ['admin', 'supervisor'],               // dashboard, reportes, exportaciones y hojas impresas
+    'rendiciones.registrar' => ['admin', 'supervisor'],               // registrar lo que rindió cada cobrador
+    'rendiciones.conciliar' => ['admin'],                             // conciliar o modificar una rendición conciliada
+    'cierres.anular'        => ['admin'],                             // anular y restaurar cierres
+    'semanas.gestionar'     => ['admin'],                             // cerrar y reabrir semanas
+    'catalogos.gestionar'   => ['admin'],                             // zonas y empleados
+    'usuarios.gestionar'    => ['admin'],                             // altas, roles, contraseñas y bajas
+    'auditoria.ver'         => ['admin'],                             // registro de cambios
+    'datos.revisar'         => ['admin'],                             // revisión y consolidación de datos
+    'sistema.avisos'        => ['admin'],                             // avisos técnicos (por ejemplo, base de datos desactualizada)
+];
+
+/**
+ * Permiso que exige cada pantalla. Una pantalla que no figura acá (ni en PAGINAS_LIBRES) no se puede abrir:
+ * si se agrega una página nueva hay que declararla, y una prueba lo verifica.
+ */
+const PERMISO_PAGINA = [
+    'historial.php'             => 'liquidaciones.ver',
+    'ver_cierre.php'            => 'liquidaciones.ver',
+    'historial_horas.php'       => 'jornales.ver',
+    'liquidar_horas.php'        => 'jornales.ver',
+    'cargar.php'                => 'cargar',
+    'cargar_horas.php'          => 'cargar',
+    'dashboard.php'             => 'reportes.ver',
+    'reportes_mensuales.php'    => 'reportes.ver',
+    'reportes_jornales.php'     => 'reportes.ver',
+    'ver_impresion_reporte.php' => 'reportes.ver',
+    'exportar.php'              => 'reportes.ver',
+    'rendiciones.php'           => 'rendiciones.registrar',
+    'anular_cierre.php'         => 'cierres.anular',
+    'eliminar_cierre.php'       => 'cierres.anular',
+    'restaurar_cierre.php'      => 'cierres.anular',
+    'semanas.php'               => 'semanas.gestionar',
+    'catalogos.php'             => 'catalogos.gestionar',
+    'crear_usuario.php'         => 'usuarios.gestionar',
+    'registro_cambios.php'      => 'auditoria.ver',
+    'revision_datos.php'        => 'datos.revisar',
+];
+
+/** Pantallas abiertas a cualquier usuario (el ingreso, la salida y el cambio de la propia contraseña). */
+const PAGINAS_LIBRES = ['index.php', 'logout.php', 'cambiar_password.php'];
 
 /** Tiempos de sesión, en segundos. */
 const SESION_INACTIVIDAD = 1800;    // 30 min sin actividad
@@ -31,6 +82,16 @@ const LOGIN_VENTANA_MIN = 15;
 function es_https(): bool {
     return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+}
+
+/**
+ * HSTS: le dice al navegador que use siempre HTTPS con este sitio. Solo se envía si la conexión ya es HTTPS
+ * (en HTTP no tiene efecto, y en desarrollo local no corresponde). Seis meses, sin includeSubDomains ni preload.
+ */
+function enviar_hsts(): void {
+    if (es_https() && !headers_sent()) {
+        header('Strict-Transport-Security: max-age=15552000');
+    }
 }
 
 /** Nombre del archivo PHP que se está ejecutando (sin PATH_INFO: /cargar.php/historial.php => cargar.php). */
@@ -140,17 +201,13 @@ function login_exitoso(array $user): void {
 //  ROLES Y ACCESO
 // ═══════════════════════════════════════════════════════
 
-/** Usuario de consulta: solo ve las liquidaciones de los cobradores. */
-function es_consulta(): bool {
-    return ($_SESSION['role'] ?? '') === 'consulta';
-}
-
 /** Página a la que va cada usuario al entrar. */
 function pagina_inicio(): string {
     if (!empty($_SESSION['debe_cambiar_password'])) {
         return 'cambiar_password.php';
     }
-    return es_consulta() ? 'historial.php' : 'dashboard.php';
+    // Quien puede ver reportes arranca en el dashboard; quien solo ve liquidaciones, en el historial
+    return puede('reportes.ver') ? 'dashboard.php' : 'historial.php';
 }
 
 /** Exige un usuario con sesión iniciada. */
@@ -161,19 +218,46 @@ function requiere_login(): void {
     }
 }
 
-/** Exige sesión iniciada y alguno de los roles indicados. */
-function requiere_rol(string ...$roles): void {
-    requiere_login();
-    if (!in_array($_SESSION['role'] ?? '', $roles, true)) {
-        header('Location: ' . pagina_inicio());
+/** ¿Este rol puede hacer esta acción? Pura (no mira la sesión). Una acción desconocida nunca se permite. */
+function rol_puede(string $rol, string $accion): bool {
+    return in_array($rol, PERMISOS[$accion] ?? [], true);
+}
+
+/** ¿El usuario con sesión puede hacer esta acción? Sin sesión, nunca. */
+function puede(string $accion): bool {
+    return !empty($_SESSION['user_id']) && rol_puede((string)($_SESSION['role'] ?? ''), $accion);
+}
+
+/** Qué hace el sistema con alguien que pidió algo que no le corresponde: lo manda a su pantalla de inicio con un aviso. */
+function denegar_acceso(): void {
+    $destino = pagina_inicio();
+    if ($destino === pagina_actual()) {
+        // Ni su propia pantalla de inicio le corresponde (rol inválido): se corta, sin redirigir en círculos
+        http_response_code(403);
+        echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Sin acceso</title></head>'
+           . '<body style="font-family:sans-serif;padding:3rem"><h1>Sin acceso</h1>'
+           . '<p>Tu usuario no tiene permiso para usar esta pantalla. Avisale al administrador.</p></body></html>';
         exit;
+    }
+    // Un envío de formulario denegado (por ejemplo, con una pestaña vieja después de que le cambiaron el rol) aclara que no se guardó nada
+    $esLectura = in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true);
+    flash_set($esLectura ? 'No tenés permiso para abrir esa pantalla.' : 'No tenés permiso para hacer esa acción. No se guardó nada.', 'error');
+    header('Location: ' . $destino);
+    exit;
+}
+
+/** Exige sesión iniciada y permiso para la acción indicada (ver PERMISOS). */
+function requiere_permiso(string $accion): void {
+    requiere_login();
+    if (!puede($accion)) {
+        denegar_acceso();
     }
 }
 
 /**
- * Guarda por pedido (la corre db.php):
+ * Guarda por pedido (la corre db.php), antes de que cada página haga sus propias comprobaciones:
  *  - quien debe cambiar la contraseña solo puede abrir esa pantalla o salir;
- *  - el usuario de consulta solo puede abrir las páginas de PAGINAS_CONSULTA.
+ *  - cada pantalla exige el permiso que le asigna PERMISO_PAGINA; la que no figura se niega.
  */
 function aplicar_guarda_rol(): void {
     if (empty($_SESSION['user_id'])) {
@@ -185,9 +269,12 @@ function aplicar_guarda_rol(): void {
         header('Location: cambiar_password.php');
         exit;
     }
-    if (es_consulta() && !in_array($pagina, PAGINAS_CONSULTA, true)) {
-        header('Location: historial.php');
-        exit;
+    if (in_array($pagina, PAGINAS_LIBRES, true)) {
+        return;
+    }
+    $accion = PERMISO_PAGINA[$pagina] ?? null;
+    if ($accion === null || !puede($accion)) {
+        denegar_acceso();
     }
 }
 

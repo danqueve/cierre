@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/db.php';
-requiere_rol('admin');
+requiere_permiso('semanas.gestionar');
 exigir_esquema($pdo, ESQUEMA_SEMANAS_CERRADAS);
 
 $lunesPredeterminado = semana_lunes(sumar_dias(date('Y-m-d'), -7));

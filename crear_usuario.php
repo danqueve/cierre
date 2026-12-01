@@ -1,8 +1,8 @@
 <?php
 require __DIR__ . '/includes/db.php';
 
-// Seguridad: solo admin
-requiere_rol('admin');
+// Seguridad: solo quien puede gestionar usuarios (ver PERMISOS en includes/auth.php)
+requiere_permiso('usuarios.gestionar');
 
 // Con la migración 001 aplicada, las cuentas nuevas y las contraseñas reseteadas por un admin
 // obligan a elegir una clave propia en el primer ingreso.
@@ -41,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $hashed = password_hash($password, PASSWORD_DEFAULT);
                 try {
+                    $pdo->beginTransaction();
                     if ($schema_ok) {
                         $pdo->prepare("INSERT INTO usuarios (username, password, rol, debe_cambiar_password) VALUES (?, ?, ?, 1)")
                             ->execute([$username, $hashed, $rol]);
@@ -48,8 +49,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $pdo->prepare("INSERT INTO usuarios (username, password, rol) VALUES (?, ?, ?)")
                             ->execute([$username, $hashed, $rol]);
                     }
+                    auditar($pdo, 'crear_usuario', 'usuario', (int)$pdo->lastInsertId(), null, ['username' => $username, 'rol' => $rol]);
+                    $pdo->commit();
                     $mensaje = "Usuario '" . $username . "' creado exitosamente." . ($schema_ok ? " Va a elegir su propia contraseña al ingresar." : "");
                 } catch (\PDOException $e) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
                     error_log('[cierres] crear_usuario create: ' . $e->getMessage());
                     $mensaje = "No se pudo crear el usuario. Si ya existe uno igual, elegí otro nombre.";
                     $msg_type = 'error';
@@ -70,8 +76,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mensaje = "Rol inválido.";
             $msg_type = 'error';
         } else {
-            $pdo->prepare("UPDATE usuarios SET rol = ? WHERE id = ?")->execute([$newRole, $uid]);
-            $mensaje = "Rol actualizado correctamente.";
+            $stmt = $pdo->prepare("SELECT username, rol FROM usuarios WHERE id = ?");
+            $stmt->execute([$uid]);
+            $objetivo = $stmt->fetch();
+            if (!$objetivo) {
+                $mensaje = "No se encontró el usuario.";
+                $msg_type = 'error';
+            } elseif ($objetivo['rol'] === $newRole) {
+                $mensaje = "El usuario ya tenía ese rol.";
+            } else {
+                $pdo->beginTransaction();
+                try {
+                    $pdo->prepare("UPDATE usuarios SET rol = ? WHERE id = ?")->execute([$newRole, $uid]);
+                    auditar($pdo, 'cambiar_rol', 'usuario', $uid,
+                        ['username' => $objetivo['username'], 'rol' => $objetivo['rol']],
+                        ['username' => $objetivo['username'], 'rol' => $newRole]);
+                    $pdo->commit();
+                } catch (\Throwable $e) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    throw $e;
+                }
+                $mensaje = "Rol actualizado correctamente.";
+            }
         }
     }
 
@@ -93,10 +121,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hashed = password_hash($newPass, PASSWORD_DEFAULT);
             // Si la resetea un admin para otra persona, esa persona elige la suya en el próximo ingreso
             $forzar = $schema_ok && $uid !== (int)$_SESSION['user_id'];
-            if ($forzar) {
-                $pdo->prepare("UPDATE usuarios SET password = ?, debe_cambiar_password = 1 WHERE id = ?")->execute([$hashed, $uid]);
-            } else {
-                $pdo->prepare("UPDATE usuarios SET password = ? WHERE id = ?")->execute([$hashed, $uid]);
+            $pdo->beginTransaction();
+            try {
+                if ($forzar) {
+                    $pdo->prepare("UPDATE usuarios SET password = ?, debe_cambiar_password = 1 WHERE id = ?")->execute([$hashed, $uid]);
+                } else {
+                    $pdo->prepare("UPDATE usuarios SET password = ? WHERE id = ?")->execute([$hashed, $uid]);
+                }
+                // Solo se registra el hecho: nunca la contraseña ni su hash
+                auditar($pdo, $forzar ? 'resetear_password' : 'cambiar_password', 'usuario', $uid, null,
+                    ['username' => $objetivo['username'], 'debe_cambiar_password' => $forzar]);
+                $pdo->commit();
+            } catch (\Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $e;
             }
             $mensaje = "Contraseña actualizada correctamente.";
         }
@@ -109,8 +149,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mensaje = "No podés eliminar tu propia cuenta.";
             $msg_type = 'error';
         } else {
-            $pdo->prepare("DELETE FROM usuarios WHERE id = ?")->execute([$uid]);
-            $mensaje = "Usuario eliminado.";
+            $stmt = $pdo->prepare("SELECT username, rol FROM usuarios WHERE id = ?");
+            $stmt->execute([$uid]);
+            $objetivo = $stmt->fetch();
+            if (!$objetivo) {
+                $mensaje = "No se encontró el usuario.";
+                $msg_type = 'error';
+            } else {
+                $pdo->beginTransaction();
+                try {
+                    $pdo->prepare("DELETE FROM usuarios WHERE id = ?")->execute([$uid]);
+                    auditar($pdo, 'eliminar_usuario', 'usuario', $uid, ['username' => $objetivo['username'], 'rol' => $objetivo['rol']], null);
+                    $pdo->commit();
+                } catch (\Throwable $e) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    throw $e;
+                }
+                $mensaje = "Usuario eliminado.";
+            }
         }
     }
 
@@ -124,7 +182,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $flash = flash_get();
 
 // Obtener usuarios
-$users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username ASC")->fetchAll();
+// clave_antigua: la contraseña está guardada con un formato viejo (MD5) que ya no permite ingresar.
+// Nunca se trae el hash a la pantalla: la base solo dice si tiene el formato moderno (empieza con "$").
+$users = $pdo->query("SELECT id, username, rol, (password NOT LIKE '$%') AS clave_antigua FROM usuarios ORDER BY username ASC")->fetchAll();
 
 ?>
 <!DOCTYPE html>
@@ -204,6 +264,9 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
                         </div>
                         <?php if($isSelf): ?><span class="tag tag-neutral">Tú</span><?php endif; ?>
                     </div>
+                    <?php if (!empty($u['clave_antigua'])): ?>
+                        <p class="imp-user-aviso" role="status">Esta cuenta tiene una contraseña en formato antiguo y no puede ingresar. Asignale una nueva con el botón «Contraseña».</p>
+                    <?php endif; ?>
 
                     <div class="imp-user-actions">
                         <!-- Cambiar rol -->
@@ -211,7 +274,7 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
                             <?= csrf_field() ?>
                             <input type="hidden" name="action" value="change_role">
                             <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
-                            <select name="new_role" class="input on-light imp-role-select" aria-label="Cambiar rol" onchange="this.form.submit()"
+                            <select name="new_role" class="input on-light imp-role-select" aria-label="Cambiar rol" data-autosubmit
                                     <?= $isSelf ? 'disabled title="No podés cambiar tu propio rol"' : '' ?>>
                                 <?php foreach (ROLES as $val => $lbl): ?>
                                     <option value="<?= $val ?>" <?= $val === $u['rol'] ? 'selected' : '' ?>><?= $lbl ?></option>
@@ -220,7 +283,7 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
                         </form>
 
                         <!-- Cambiar contraseña -->
-                        <button type="button" class="btn btn-secondary imp-mini" onclick="togglePassModal(<?= $u['id'] ?>)">
+                        <button type="button" class="btn btn-secondary imp-mini" data-toggle-modal="passModal_<?= (int)$u['id'] ?>">
                             <i data-lucide="key" style="width:14px; height:14px;"></i> Contraseña
                         </button>
 
@@ -253,16 +316,5 @@ $users = $pdo->query("SELECT id, username, rol FROM usuarios ORDER BY username A
         </div>
     </main>
 
-    <script>
-        window.addEventListener('load', function() { lucide.createIcons(); });
-
-        function togglePassModal(uid) {
-            const modal = document.getElementById('passModal_' + uid);
-            modal.hidden = !modal.hidden;
-            if (!modal.hidden) {
-                modal.querySelector('input[type=password]').focus();
-            }
-        }
-    </script>
 </body>
 </html>

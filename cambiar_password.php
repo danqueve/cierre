@@ -33,10 +33,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $aviso = ['m' => $errPass, 't' => 'error'];
     } else {
         $hash = password_hash($nueva, PASSWORD_DEFAULT);
-        if (esquema_version($pdo) >= 1) {
-            $pdo->prepare('UPDATE usuarios SET password = ?, debe_cambiar_password = 0 WHERE id = ?')->execute([$hash, $u['id']]);
-        } else {
-            $pdo->prepare('UPDATE usuarios SET password = ? WHERE id = ?')->execute([$hash, $u['id']]);
+        $pdo->beginTransaction();
+        try {
+            if (esquema_version($pdo) >= 1) {
+                $pdo->prepare('UPDATE usuarios SET password = ?, debe_cambiar_password = 0 WHERE id = ?')->execute([$hash, $u['id']]);
+            } else {
+                $pdo->prepare('UPDATE usuarios SET password = ? WHERE id = ?')->execute([$hash, $u['id']]);
+            }
+            auditar($pdo, 'cambiar_password', 'usuario', (int)$u['id'], null, ['username' => $u['username'], 'era_obligatorio' => $forzado]);
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
         }
         login_registrar($pdo, $clave, true);
 

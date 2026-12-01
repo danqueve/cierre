@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/db.php';
-requiere_login();
+requiere_permiso('reportes.ver');
 
 require __DIR__ . '/includes/reporte_datos.php';
 
@@ -30,7 +30,7 @@ $diferencia = $comparacion['diferencia_bruto'];
     <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
     <script src="assets/vendor/lucide-1.84.0.min.js"></script>
-    <script>window.addEventListener('load', function() { if (typeof lucide !== 'undefined') lucide.createIcons(); });</script>
+    <script src="assets/js/main.js" defer></script>
 </head>
 <body>
     <?php include __DIR__ . '/includes/header.php'; ?>
@@ -52,7 +52,7 @@ $diferencia = $comparacion['diferencia_bruto'];
                     </div>
                     <div class="field" style="width:170px;">
                         <label for="mes">Mes</label>
-                        <select name="mes" id="mes" class="input" onchange="this.form.submit()">
+                        <select name="mes" id="mes" class="input" data-autosubmit>
                             <?php foreach ($meses as $num => $nom): ?>
                                 <option value="<?= $num ?>" <?= $num == $mes_actual ? 'selected' : '' ?>><?= $nom ?></option>
                             <?php endforeach; ?>
@@ -60,7 +60,7 @@ $diferencia = $comparacion['diferencia_bruto'];
                     </div>
                     <div class="field" style="width:120px;">
                         <label for="anio">Año</label>
-                        <select name="anio" id="anio" class="input" onchange="this.form.submit()">
+                        <select name="anio" id="anio" class="input" data-autosubmit>
                             <?php foreach ($anios as $a): ?>
                                 <option value="<?= $a ?>" <?= $a == $anio_actual ? 'selected' : '' ?>><?= $a ?></option>
                             <?php endforeach; ?>
@@ -69,19 +69,19 @@ $diferencia = $comparacion['diferencia_bruto'];
                     <a href="<?= e($url_exportar) ?>" class="btn btn-secondary">
                         <i data-lucide="download" style="width:16px; height:16px;"></i> Exportar CSV
                     </a>
-                    <button type="button" class="btn btn-primary" onclick="window.print()">
+                    <button type="button" class="btn btn-primary" data-print>
                         <i data-lucide="printer" style="width:16px; height:16px;"></i> Imprimir / Guardar PDF
                     </button>
                 </div>
 
                 <div class="imp-chips">
                     <label class="imp-chip">
-                        <input type="radio" name="zona" value="todas" <?= $zona_filtro === 'todas' ? 'checked' : '' ?> onchange="this.form.submit()">
+                        <input type="radio" name="zona" value="todas" <?= $zona_filtro === 'todas' ? 'checked' : '' ?> data-autosubmit>
                         <span>Todas las zonas</span>
                     </label>
                     <?php foreach ($zonas_lista as $z): ?>
                         <label class="imp-chip">
-                            <input type="radio" name="zona" value="<?= e($z) ?>" <?= $z === $zona_filtro ? 'checked' : '' ?> onchange="this.form.submit()">
+                            <input type="radio" name="zona" value="<?= e($z) ?>" <?= $z === $zona_filtro ? 'checked' : '' ?> data-autosubmit>
                             <span><?= e($z) ?></span>
                         </label>
                     <?php endforeach; ?>

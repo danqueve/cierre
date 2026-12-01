@@ -7,7 +7,7 @@
  * Las filas se arman en includes/exportar.php, donde las prueban los tests.
  */
 require __DIR__ . '/includes/db.php';
-requiere_login();
+requiere_permiso('reportes.ver');
 
 $tipo = (($_GET['tipo'] ?? '') === 'jornales') ? 'jornales' : 'cobranzas';
 

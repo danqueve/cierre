@@ -157,3 +157,89 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 });
+
+
+// --- 4. COMPORTAMIENTOS POR ATRIBUTO ---
+// La política de contenido no admite JavaScript en línea (onclick, onchange, <script> embebidos): el marcado solo
+// lleva atributos y acá está el comportamiento.
+//   data-autosubmit    campo que envía su formulario al cambiar (filtros de mes, año, zona, fecha)
+//   data-print         botón que imprime la página
+//   data-toggle-modal  botón que muestra u oculta el bloque con ese id (y enfoca su campo de contraseña)
+//   <body data-auto-print="1">  imprime al abrir la página (vista de impresión)
+document.addEventListener('change', function(e) {
+    const campo = e.target;
+    if (campo && campo.form && campo.hasAttribute && campo.hasAttribute('data-autosubmit')) {
+        campo.form.submit();
+    }
+});
+
+document.addEventListener('click', function(e) {
+    const origen = e.target instanceof Element ? e.target : null;
+    if (!origen) return;
+    if (origen.closest('[data-print]')) {
+        window.print();
+        return;
+    }
+    const abre = origen.closest('[data-toggle-modal]');
+    if (abre) {
+        const bloque = document.getElementById(abre.getAttribute('data-toggle-modal'));
+        if (bloque) {
+            bloque.hidden = !bloque.hidden;
+            const clave = bloque.querySelector('input[type=password]');
+            if (!bloque.hidden && clave) clave.focus();
+        }
+    }
+});
+
+
+// --- 5. ÍCONOS, FAVICON E IMPRESIÓN AUTOMÁTICA ---
+window.addEventListener('load', function() {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+    }
+    if (document.body && document.body.getAttribute('data-auto-print') === '1') {
+        setTimeout(function() { window.print(); }, 500);
+    }
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Favicon: solo si la página no declara uno
+    if (!document.querySelector('link[rel~="icon"]')) {
+        const favicon = document.createElement('link');
+        favicon.rel = 'icon';
+        favicon.type = 'image/png';
+        favicon.href = 'assets/img/logo.png';
+        document.head.appendChild(favicon);
+    }
+});
+
+
+// --- 6. MENÚ MÓVIL (includes/header.php) ---
+document.addEventListener('DOMContentLoaded', function() {
+    const boton   = document.getElementById('hamburgerBtn');
+    const capa    = document.getElementById('mobileNavOverlay');
+    const cerrar  = document.getElementById('mobileNavClose');
+    if (!boton || !capa || !cerrar) return;
+
+    function abrirMenu() {
+        capa.classList.add('active');
+        boton.classList.add('open');
+        boton.setAttribute('aria-expanded', 'true');
+        document.body.style.overflow = 'hidden';
+    }
+    function cerrarMenu() {
+        capa.classList.remove('active');
+        boton.classList.remove('open');
+        boton.setAttribute('aria-expanded', 'false');
+        document.body.style.overflow = '';
+    }
+
+    boton.addEventListener('click', abrirMenu);
+    cerrar.addEventListener('click', cerrarMenu);
+    capa.addEventListener('click', function(e) {
+        if (e.target === capa) cerrarMenu();
+    });
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') cerrarMenu();
+    });
+});

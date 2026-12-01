@@ -549,6 +549,7 @@ tr.sel .lbl { color: var(--sk-acero); }
 .imp-mini { min-height: 38px; font-size: 14px; padding: 0 12px; }
 .imp-mini-danger { color: var(--sk-rojo); border-color: var(--sk-rojo-borde); }
 .imp-mini-danger:hover { background: var(--sk-rojo-claro); color: var(--sk-rojo); }
+.imp-user-aviso { margin: 0; padding: 8px 12px; font-size: 13px; line-height: 1.4; color: var(--sk-rojo); background: var(--sk-rojo-claro); border: 1px solid var(--sk-rojo-borde); }
 .imp-passform { display: flex; gap: 8px; }
 .imp-passform .input { flex: 1; min-width: 0; }
 .imp-role-select { width: auto; min-height: 38px !important; font-size: 14px; font-weight: 700; }

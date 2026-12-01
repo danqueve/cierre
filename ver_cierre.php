@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/db.php';
-requiere_login();
+requiere_permiso('liquidaciones.ver');
 
 $id = (int)($_GET['id'] ?? 0);
 $esquemaActual = esquema_version($pdo);
@@ -42,7 +42,7 @@ $semanaCerrada = semana_esta_cerrada($pdo, semana_lunes((string)$cierre['fecha_i
 
 // Un jornal no es una liquidación de cobrador: el usuario de consulta no lo ve y el resto va a su recibo
 if (tipo_de_cierre($cierre) === 'jornal') {
-    header('Location: ' . (es_consulta() ? 'historial.php' : 'liquidar_horas.php?id=' . (int)$cierre['id']));
+    header('Location: ' . (puede('jornales.ver') ? 'liquidar_horas.php?id=' . (int)$cierre['id'] : 'historial.php'));
     exit;
 }
 
@@ -88,7 +88,7 @@ $dias_nom = DIAS_LBL;
     <link rel="stylesheet" href="assets/css/skyline.css">
     <link rel="stylesheet" href="assets/css/imperio.css">
     <script src="assets/vendor/lucide-1.84.0.min.js"></script>
-    <script>window.addEventListener('load', function() { if (typeof lucide !== 'undefined') lucide.createIcons(); });</script>
+    <script src="assets/js/main.js" defer></script>
 </head>
 <body>
     <?php include __DIR__ . '/includes/header.php'; ?>
@@ -103,7 +103,7 @@ $dias_nom = DIAS_LBL;
                 <a href="historial.php" class="btn btn-secondary">
                     <i data-lucide="arrow-left" style="width:16px; height:16px;"></i> Volver al historial
                 </a>
-                <button type="button" onclick="window.print()" class="btn btn-primary">
+                <button type="button" data-print class="btn btn-primary">
                     <i data-lucide="printer" style="width:16px; height:16px;"></i> Imprimir / Guardar PDF
                 </button>
             </div>
@@ -246,7 +246,7 @@ $dias_nom = DIAS_LBL;
                                     <p class="sheet-line-note">Aviso: quien cargó la liquidación también registró su conciliación.</p>
                                 <?php endif; ?>
                             <?php endif; ?>
-                            <?php if (in_array($_SESSION['role'] ?? '', ['admin', 'supervisor'], true)): ?>
+                            <?php if (puede('rendiciones.registrar')): ?>
                                 <a class="btn btn-secondary no-print" href="rendiciones.php?lunes=<?= rawurlencode(semana_lunes($cierre['fecha_inicio'])) ?>">Ir a rendiciones</a>
                             <?php endif; ?>
                         </div>

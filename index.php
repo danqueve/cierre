@@ -24,20 +24,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $authenticated = false;
         $rehash = false;
-        if ($user) {
-            // Soporte bcrypt (password_verify)
+        if ($user && !empty(password_get_info((string)$user['password'])['algo'])) {
             if (password_verify($password, $user['password'])) {
                 $authenticated = true;
                 $rehash = password_needs_rehash($user['password'], PASSWORD_DEFAULT);
             }
-            // Hash MD5 heredado: se acepta y se reemplaza por bcrypt (la migración 001 además obliga a cambiar la clave)
-            elseif (strlen($user['password']) === 32 && ctype_xdigit($user['password'])
-                    && hash_equals(strtolower($user['password']), md5($password))) {
-                $authenticated = true;
-                $rehash = true;
-            }
         } else {
-            // Usuario inexistente: se gasta el mismo tiempo para no revelar qué usuarios existen
+            // Usuario inexistente, o cuenta con un hash heredado que ya no se acepta (MD5, que se filtró con el
+            // historial viejo del repositorio): un administrador tiene que resetearle la contraseña desde Usuarios.
+            // Se gasta el mismo tiempo en todos los casos para no revelar qué usuarios existen.
             password_hash($password, PASSWORD_DEFAULT);
         }
 
@@ -51,11 +46,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             login_registrar($pdo, $clave, true);
             login_exitoso($user);
+            auditar_evento($pdo, 'login_ok', (int)$user['id']);
             header("Location: " . pagina_inicio());
             exit;
         }
 
         login_registrar($pdo, $clave, false);
+        if (login_bloqueado($pdo, $clave)) {
+            // Este fue el intento que superó el límite: se deja constancia una sola vez por bloqueo
+            auditar_evento($pdo, 'login_bloqueo', $user ? (int)$user['id'] : null, ['usuario_intentado' => $clave, 'minutos' => LOGIN_VENTANA_MIN]);
+        }
         usleep(random_int(150000, 350000));
         $error = "Credenciales incorrectas";
     }

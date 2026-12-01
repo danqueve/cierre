@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/consolidar.php';
-requiere_rol('admin');
+requiere_permiso('cierres.anular');
 exigir_esquema($pdo, 4);
 
 $volver = (($_POST['from'] ?? '') === 'horas') ? 'historial_horas.php' : 'historial.php';

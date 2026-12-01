@@ -17,4 +17,9 @@ El sistema compara `ESQUEMA_REQUERIDO` (en `includes/db.php`) con la última mig
 y le muestra un aviso a los administradores. Mientras falte, las funciones que dependen de ella
 se desactivan en vez de romper el sistema.
 
+## Controles de integridad
+
+`verificaciones/integridad.sql` solo lee. Se corre después de restaurar un respaldo (prueba de restauración, ver
+`docs/RESPALDOS.md`) y antes y después de subir migraciones: todas las filas de CONTROL tienen que dar 0.
+
 Esta carpeta no hace falta subirla al hosting.

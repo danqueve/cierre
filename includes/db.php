@@ -33,6 +33,7 @@ date_default_timezone_set('America/Argentina/Buenos_Aires');
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/calculos.php';     // fórmulas de negocio (funciones puras)
 require_once __DIR__ . '/validacion.php';   // validación de formularios (funciones puras)
+enviar_hsts();
 sesion_iniciar();
 
 // ═══════════════════════════════════════════════════════
@@ -50,7 +51,8 @@ $options = [
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     PDO::ATTR_EMULATE_PREPARES   => false,
     // Argentina no tiene horario de verano: UTC-3 todo el año
-    PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '-03:00'",
+    // (desde PHP 8.4 la constante se llama Pdo\Mysql::ATTR_INIT_COMMAND y la vieja queda obsoleta en 8.5)
+    (defined('Pdo\Mysql::ATTR_INIT_COMMAND') ? constant('Pdo\Mysql::ATTR_INIT_COMMAND') : PDO::MYSQL_ATTR_INIT_COMMAND) => "SET time_zone = '-03:00'",
 ];
 
 try {

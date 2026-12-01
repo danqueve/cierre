@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/db.php';
-requiere_login();
+requiere_permiso('jornales.ver');
 
 $id = $_GET['id'] ?? 0;
 $autoExport = isset($_GET['export']) && $_GET['export'] === '1';
@@ -50,26 +50,7 @@ $dias_nom = DIAS_LBL;
     <link rel="stylesheet" href="assets/css/imperio.css">
     <script src="assets/vendor/lucide-1.84.0.min.js"></script>
     <script src="assets/vendor/html2pdf-0.10.1.bundle.min.js"></script>
-    <script>
-        window.addEventListener('load', function() {
-            lucide.createIcons();
-            if (document.body.dataset.autoExport === '1') {
-            const element = document.querySelector('.sheet');
-            // Datos del servidor como atributos data-* (escapados), nunca pegados dentro del JavaScript
-            const nombre = (element.dataset.exportNombre || 'empleado').replace(/[^\w.-]+/g, '_');
-            const fecha  = element.dataset.exportFecha || '';
-            const opt = {
-                margin:     0,
-                filename:   'Liquidacion-' + nombre + '-' + fecha + '.pdf',
-                image:      { type: 'jpeg', quality: 0.98 },
-                html2canvas:{ scale: 2, useCORS: true, letterRendering: true },
-                jsPDF:      { unit: 'mm', format: 'a4', orientation: 'portrait' }
-            };
-            element.classList.add('exporting');
-            html2pdf().set(opt).from(element).save().then(function() { element.classList.remove('exporting'); });
-            }
-        });
-    </script>
+    <script src="assets/js/liquidar_horas.js" defer></script>
     <script src="assets/js/main.js" defer></script>
 </head>
 <body data-auto-export="<?= $autoExport ? '1' : '0' ?>">
@@ -86,7 +67,7 @@ $dias_nom = DIAS_LBL;
                 <a href="cargar_horas.php?id=<?= (int)$cierre['id'] ?>" class="btn btn-secondary">
                     <i data-lucide="arrow-left" style="width:16px; height:16px;"></i> Editar horarios
                 </a>
-                <button type="button" onclick="window.print()" class="btn btn-primary">
+                <button type="button" data-print class="btn btn-primary">
                     <i data-lucide="printer" style="width:16px; height:16px;"></i> Imprimir / Guardar PDF
                 </button>
             </div>

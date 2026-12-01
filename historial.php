@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/db.php';
-requiere_login();
+requiere_permiso('liquidaciones.ver');
 
 // Un registro por día de cada cierre (el calendario agrupa y totaliza en PHP).
 // Solo cobranzas vigentes: los jornales tienen su propio historial (el criterio vive en sql_tipo()).

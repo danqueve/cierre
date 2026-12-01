@@ -47,6 +47,9 @@ trait ConexionDb
             self::markTestSkipped('No hay conexión local a la base para las pruebas de escritura transaccional.');
         }
 
+        // Mismo modo que includes/db.php: un valor fuera de rango o un dato truncado falla en vez de corregirse en silencio
+        self::$pdo->exec("SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'");
+
         $version = (int)self::$pdo->query('SELECT MAX(version) FROM schema_migraciones')->fetchColumn();
         if ($version < $esquemaMinimo) {
             self::markTestSkipped('Este test requiere el esquema ' . str_pad((string)$esquemaMinimo, 3, '0', STR_PAD_LEFT) . ' (la base tiene el ' . $version . ').');

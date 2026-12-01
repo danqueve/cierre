@@ -76,8 +76,7 @@ function guardar_rendicion(
         throw new InvalidArgumentException('La observación no puede superar los 255 caracteres.');
     }
 
-    $esAdmin = ($_SESSION['role'] ?? '') === 'admin';
-    if ($conciliar && !$esAdmin) {
+    if ($conciliar && !puede('rendiciones.conciliar')) {
         throw new RuntimeException('Solo un administrador puede conciliar rendiciones.');
     }
     $motivoConciliacion = trim($motivoConciliacion);
@@ -127,7 +126,7 @@ function guardar_rendicion(
         }
         // Una conciliación vigente solo la puede modificar un administrador (separación de funciones).
         // Si la liquidación cambió después de conciliar, la rendición ya está pendiente y el supervisor puede volver a cargarla.
-        if ($anterior !== null && !$esAdmin
+        if ($anterior !== null && !puede('rendiciones.conciliar')
             && rendicion_conciliada_vigente($anterior['estado'] ?? null, $anterior['version_cierre'] ?? -1, $cierre['version'])) {
             throw new RuntimeException('Esta rendición ya fue conciliada. Solo un administrador puede modificarla.');
         }

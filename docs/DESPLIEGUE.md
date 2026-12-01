@@ -6,9 +6,10 @@ Procedimiento para subir el sistema y correr las migraciones sin sorpresas. Todo
 
 1. **Averiguar el motor y la versión** de la base de producción (phpMyAdmin → pestaña SQL): `SELECT VERSION();`
    Se necesita MySQL 8.0.19 o superior, o MariaDB 10.2 o superior (restricciones `CHECK` y `DROP CONSTRAINT`). Con una versión menor, avisar antes de seguir.
-2. **Respaldo completo**: phpMyAdmin → Exportar → SQL. Guardarlo fuera del servidor.
-3. **No subir al servidor**: `.env` propio de desarrollo, `vendor/`, `tests/`, `db/` y `docs/`. `composer install` es solo para desarrollo.
-   (El `.htaccess` bloquea igual `vendor/`, `db/`, `docs/`, `tests/` y los archivos `.env`, `.sql`, `.md`, pero lo mejor es que no estén.)
+2. **Respaldo completo** (ver `docs/RESPALDOS.md`): con `scripts/respaldar_base.php` o con phpMyAdmin → Exportar → SQL. Guardarlo fuera del servidor.
+3. **No subir al servidor**: `.env` propio de desarrollo, `vendor/`, `tests/`, `db/` y `docs/`. `composer install` es solo para desarrollo. `scripts/` solo si el respaldo se programa en ese servidor.
+   (El `.htaccess` bloquea igual `vendor/`, `db/`, `docs/`, `scripts/`, `tests/` y los archivos `.env`, `.sql`, `.md`, pero lo mejor es que no estén.)
+4. **Cuentas con contraseña MD5**: ya no pueden ingresar. Seguí el paso 2 de *Cómo subirlo a producción* en `docs/SEGURIDAD.md` antes de subir el código.
 
 ## Orden
 
@@ -29,7 +30,8 @@ Procedimiento para subir el sistema y correr las migraciones sin sorpresas. Todo
    SELECT tipo, SUM(vigente = 1) vigentes, SUM(vigente IS NULL) anulados FROM cierres_semanales GROUP BY tipo;
    SELECT COUNT(*) FROM auditoria;                -- las consolidaciones dejaron su rastro
    ```
-7. **Probar por rol** (admin, supervisor, consulta): login, cargar una cobranza, rendición, cierre de semana.
+7. **Probar por rol** (admin, supervisor, consulta): login, cargar una cobranza, rendición, cierre de semana. Cada rol tiene que ver solo lo que le corresponde (matriz en `docs/SEGURIDAD.md`).
+8. **Comprobar los controles de integridad**: correr `db/verificaciones/integridad.sql`; las filas de CONTROL tienen que dar 0.
 
 ## Cómo correr los scripts
 

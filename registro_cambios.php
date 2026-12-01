@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/db.php';
-requiere_rol('admin');
+requiere_permiso('auditoria.ver');
 exigir_esquema($pdo, 2);
 
 $errores = [];

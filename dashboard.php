@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/db.php';
-requiere_login();
+requiere_permiso('reportes.ver');
 $flash = flash_get();   // aviso pendiente (por ejemplo, "Contraseña actualizada correctamente.")
 
 // --- 1. Lógica de Filtrado por Fecha ---
@@ -154,7 +154,7 @@ $max_serie      = max(array_column($serie_semanas, 'total'));
                 </div>
                 <form method="GET" class="imp-weeknav">
                     <a href="?fecha_filtro=<?= $semana_ant ?>" class="imp-circle-btn" title="Semana anterior" aria-label="Semana anterior">‹</a>
-                    <input type="date" name="fecha_filtro" value="<?= e($fecha_input) ?>" required class="input on-light" onchange="this.form.submit()">
+                    <input type="date" name="fecha_filtro" value="<?= e($fecha_input) ?>" required class="input on-light" data-autosubmit>
                     <a href="?fecha_filtro=<?= $semana_sig ?>" class="imp-circle-btn" title="Semana siguiente" aria-label="Semana siguiente">›</a>
                     <a href="dashboard.php" class="btn btn-secondary imp-btn-today">Esta semana</a>
                 </form>

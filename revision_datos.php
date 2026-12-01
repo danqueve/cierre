@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/consolidar.php';
-requiere_rol('admin');
+requiere_permiso('datos.revisar');
 exigir_esquema($pdo, 4);
 
 $destinosAprobados = [

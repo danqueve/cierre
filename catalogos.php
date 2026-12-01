@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/db.php';
-requiere_rol('admin');
+requiere_permiso('catalogos.gestionar');
 exigir_esquema($pdo, 3);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

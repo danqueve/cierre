@@ -1,0 +1,2 @@
+# Nadie accede a estos archivos por web (se ejecutan solo por línea de comandos)
+Require all denied

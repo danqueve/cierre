@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/db.php';
-requiere_rol('admin', 'supervisor');
+requiere_permiso('rendiciones.registrar');
 exigir_esquema($pdo, ESQUEMA_RENDICIONES);
 
 $lunesPredeterminado = semana_lunes(sumar_dias(date('Y-m-d'), -7));
@@ -115,7 +115,7 @@ unset($cierre);
 arsort($faltantePorZona);
 
 $flash = flash_get();
-$esAdminRendicion = ($_SESSION['role'] ?? '') === 'admin';
+$esAdminRendicion = puede('rendiciones.conciliar');
 ?>
 <!DOCTYPE html>
 <html lang="es">

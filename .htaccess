@@ -37,13 +37,17 @@ AcceptPathInfo Off
 
 # ═══════════════════════════════════════════════════════
 #  CONTENT SECURITY POLICY
-#  Scripts solo propios (las librerías están en assets/vendor/);
+#  Scripts solo propios (assets/js y las librerías de assets/vendor/): ningún <script> ni onclick en línea.
+#  Los datos para JavaScript viajan en atributos data-* o en bloques application/json (que no se ejecutan).
 #  Google Fonts es lo único externo (hoja de estilos y tipografías).
+#  HSTS lo envía la aplicación (includes/auth.php) solo cuando la conexión es HTTPS, también detrás de un proxy.
 # ═══════════════════════════════════════════════════════
 <IfModule mod_headers.c>
     Header always unset Content-Security-Policy
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     Header always set X-Content-Type-Options "nosniff"
-    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-Frame-Options "DENY"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
 </IfModule>

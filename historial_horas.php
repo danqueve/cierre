@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/db.php';
-requiere_login();
+requiere_permiso('jornales.ver');
 
 // Liquidaciones de jornales: cierres con valor de hora configurado.
 // Un registro por día; el calendario suma las horas trabajadas de cada cierre.

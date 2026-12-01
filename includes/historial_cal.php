@@ -9,8 +9,9 @@
  *          dia_semana, efectivo, transferencia, gasto_monto, hora_entrada, hora_salida
  */
 $es_cob = ($tipo === 'cob');
-$es_admin_h = ($_SESSION['role'] ?? '') === 'admin';
-$mostrar_anulados = $es_admin_h && ($_GET['anulados'] ?? '') === '1';
+$puede_anular_h = puede('cierres.anular');
+$puede_auditoria_h = puede('auditoria.ver');
+$mostrar_anulados = $puede_anular_h && ($_GET['anulados'] ?? '') === '1';
 $cierres_anulados = [];
 if ($mostrar_anulados) {
     $mesAnulados = filter_var($_GET['mes'] ?? date('n'), FILTER_VALIDATE_INT);
@@ -232,7 +233,7 @@ foreach ($items as $id => $it) {
         'ver' => $url_ver,
         'verLbl' => $es_cob ? 'Ver liquidación' : 'Ver recibo',
         'editar' => $url_edit,
-        'puedeEliminar' => $es_admin_h,
+        'puedeEliminar' => $puede_anular_h,
         'version' => $it['version'],
     ];
 }
@@ -322,7 +323,7 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
                     <p><?= $es_cob ? 'Cobranzas registradas en el sistema.' : 'Registro de liquidaciones de jornales.' ?></p>
                 </div>
                 <div class="imp-weeknav">
-                    <?php if (!es_consulta()): ?>
+                    <?php if (puede('jornales.ver')): ?>
                     <div class="seg imp-tabs">
                         <a href="historial.php" class="seg-opt <?= $es_cob ? 'on' : '' ?>">Cobranzas</a>
                         <a href="historial_horas.php" class="seg-opt <?= $es_cob ? '' : 'on' ?>">Jornales</a>
@@ -332,10 +333,10 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
                         <a href="<?= $qs(['vista' => 'mes']) ?>" class="seg-opt <?= $vista === 'mes' ? 'on' : '' ?>">Mes</a>
                         <a href="<?= $qs(['vista' => 'semanas']) ?>" class="seg-opt <?= $vista === 'semanas' ? 'on' : '' ?>">Semanas</a>
                     </div>
-                    <?php if (!es_consulta()): ?>
+                    <?php if (puede('cargar')): ?>
                     <a href="<?= $nueva_url ?>" class="btn btn-primary imp-btn-today">Nueva carga</a>
                     <?php endif; ?>
-                    <?php if ($es_admin_h): ?>
+                    <?php if ($puede_auditoria_h): ?>
                     <a href="registro_cambios.php" class="btn btn-secondary">Registro de cambios</a>
                     <?php endif; ?>
                 </div>
@@ -364,7 +365,7 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
 
                     <div class="imp-search">
                         <i data-lucide="search" style="width:16px; height:16px;"></i>
-                        <input type="search" id="searchInput" class="input on-bg" placeholder="Buscar por <?= $es_cob ? 'zona' : 'empleado' ?> o fecha (dd/mm)…" oninput="filterItems()">
+                        <input type="search" id="searchInput" class="input on-bg" placeholder="Buscar por <?= $es_cob ? 'zona' : 'empleado' ?> o fecha (dd/mm)…">
                         <span id="search-count"></span>
                     </div>
 
@@ -454,7 +455,7 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
                         </div>
                     <?php endif; ?>
 
-                    <?php if ($es_admin_h): ?>
+                    <?php if ($puede_anular_h): ?>
                         <div style="margin-top:16px;">
                             <a class="btn btn-secondary" href="<?= e($qs(['anulados' => $mostrar_anulados ? null : '1'])) ?>">
                                 <?= $mostrar_anulados ? 'Ocultar anulados' : 'Ver anulados' ?>
@@ -533,79 +534,7 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
         </div>
     </main>
 
-    <script>
-        var ITEMS = <?= json_encode($js_items, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
-        var seleccionado = null;
-
-        function fila(clase, k, v) {
-            var d = document.createElement('div');
-            if (clase) d.className = clase;
-            var a = document.createElement('span'); a.textContent = k;
-            var b = document.createElement('strong'); b.textContent = v;
-            d.appendChild(a); d.appendChild(b);
-            return d;
-        }
-
-        function seleccionar(id) {
-            var it = ITEMS[id];
-            if (!it) return;
-            seleccionado = id;
-            document.querySelectorAll('[data-id]').forEach(function(el) { el.classList.toggle('active', el.getAttribute('data-id') == id); });
-            document.querySelectorAll('[data-week]').forEach(function(el) {
-                el.classList.toggle('sel', !!el.querySelector('[data-id="' + id + '"]'));
-            });
-            document.getElementById('selNone').hidden = true;
-            document.getElementById('selHas').hidden = false;
-            document.getElementById('selKicker').textContent = it.kicker;
-            document.getElementById('selNombre').textContent = it.nombre;
-            document.getElementById('selSemana').textContent = 'Semana del ' + it.semana;
-            document.getElementById('selTotal').textContent = it.total;
-            var dias = document.getElementById('selDias'); dias.textContent = '';
-            it.dias.forEach(function(d) { dias.appendChild(fila('', d[0], d[1])); });
-            var lin = document.getElementById('selLineas'); lin.textContent = '';
-            it.lineas.forEach(function(l) { lin.appendChild(fila('', l[0], l[1])); });
-            var ver = document.getElementById('selVer'); ver.href = it.ver; ver.textContent = it.verLbl;
-            var ed = document.getElementById('selEditar'); ed.hidden = !it.editar; if (it.editar) ed.href = it.editar;
-            var del = document.getElementById('selEliminar'); del.hidden = !it.puedeEliminar;
-        }
-
-        document.addEventListener('click', function(e) {
-            var b = e.target.closest('[data-id]');
-            if (b) seleccionar(b.getAttribute('data-id'));
-        });
-
-        document.getElementById('selEliminar').addEventListener('click', function() {
-            if (seleccionado && ITEMS[seleccionado].puedeEliminar) openModal(seleccionado);
-        });
-
-        // --- Búsqueda en vivo (atenúa los cierres que no coinciden) ---
-        function filterItems() {
-            var q = document.getElementById('searchInput').value.toLowerCase().trim();
-            var n = 0;
-            document.querySelectorAll('[data-search]').forEach(function(el) {
-                var ok = !q || el.getAttribute('data-search').indexOf(q) !== -1;
-                el.classList.toggle('dim', !ok);
-                if (ok) n++;
-            });
-            document.getElementById('search-count').textContent = q ? n + (n === 1 ? ' resultado' : ' resultados') : '';
-        }
-
-        // --- Modal de confirmación ---
-        function openModal(id) {
-            document.getElementById('deleteId').value = id;
-            document.getElementById('deleteVersion').value = ITEMS[id].version;
-            document.getElementById('deleteModal').hidden = false;
-            document.body.style.overflow = 'hidden';
-        }
-        function closeModal() {
-            document.getElementById('deleteModal').hidden = true;
-            document.body.style.overflow = '';
-        }
-        document.getElementById('deleteCancel').addEventListener('click', closeModal);
-        document.getElementById('deleteModal').addEventListener('click', function(e) { if (e.target === this) closeModal(); });
-        document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeModal(); });
-
-        window.addEventListener('load', function() { if (typeof lucide !== 'undefined') lucide.createIcons(); });
-    </script>
+    <script type="application/json" id="datos-historial"><?= js($js_items) ?></script>
+    <script src="assets/js/historial.js" defer></script>
 </body>
 </html>

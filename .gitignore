@@ -3,6 +3,7 @@
 *.sql
 !db/migraciones/*.sql
 !db/opcionales/*.sql
+!db/verificaciones/*.sql
 
 # Archivos de desarrollo/test
 test_*.html
