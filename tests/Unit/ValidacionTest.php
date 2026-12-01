@@ -191,4 +191,23 @@ final class ValidacionTest extends TestCase
         $this->assertSame(5, mb_strlen(limpiar_texto('áéíóúñ', 5)));
         $this->assertSame('', limpiar_texto(null));
     }
+
+    /** @dataProvider textosConEmojis */
+    public function test_limpiar_texto_quita_los_caracteres_de_4_bytes(string $entrada, string $esperado): void
+    {
+        $this->assertSame($esperado, limpiar_texto($entrada));
+        $this->assertSame(0, preg_match('/[\x{10000}-\x{10FFFF}]/u', limpiar_texto($entrada)), 'nada de 4 bytes debe llegar a la base');
+    }
+
+    public static function textosConEmojis(): array
+    {
+        return [
+            'emoji al final'          => ['nafta 🚗', 'nafta'],
+            'emoji en el medio'       => ['peaje 💸 ruta 9', 'peaje ruta 9'],
+            'solo emojis'             => ['👍👍', ''],
+            'emoji y acentos'         => ['Reparación ñandú ✓ 😀', 'Reparación ñandú ✓'],
+            'símbolos del plano base' => ['Gasto € ½ ✓ ©', 'Gasto € ½ ✓ ©'],
+            'texto común'             => ['Nafta camioneta', 'Nafta camioneta'],
+        ];
+    }
 }

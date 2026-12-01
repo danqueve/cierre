@@ -13,12 +13,18 @@ const IMPORTE_MAXIMO = 99999999.99;
 /** Primera fecha que se acepta al cargar datos. */
 const FECHA_MINIMA_CARGA = '2024-01-01';
 
-/** Recorta y limpia un texto libre (concepto, observación). El escape para mostrarlo se hace en la salida. */
+/**
+ * Recorta y limpia un texto libre (concepto, observación, motivo, nombre de catálogo). El escape para mostrarlo se hace
+ * en la salida. Quita los caracteres de 4 bytes (emojis y símbolos fuera del plano básico): hay columnas de texto
+ * utf8mb3 que no los admiten y, con el modo SQL estricto, el guardado entero fallaría con el error 1366.
+ * Los acentos, la ñ y los símbolos comunes no se tocan.
+ */
 function limpiar_texto($valor, int $maximo = 255): string
 {
     $t = trim((string)($valor ?? ''));
     $t = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $t) ?? '';   // sin caracteres de control
-    $t = preg_replace('/\s+/u', ' ', $t) ?? '';
+    $t = preg_replace('/[\x{10000}-\x{10FFFF}]/u', '', $t) ?? '';              // sin emojis ni otros de 4 bytes
+    $t = trim(preg_replace('/\s+/u', ' ', $t) ?? '');   // el recorte va al final: al quitar un emoji puede quedar un espacio suelto
     return mb_substr($t, 0, $maximo);
 }
 

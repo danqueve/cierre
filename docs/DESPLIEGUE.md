@@ -1,15 +1,17 @@
 # Despliegue a producción
 
-Procedimiento para subir el sistema y correr las migraciones sin sorpresas. Todo lo de esta guía se probó con una copia de la base local en **MySQL 8.4 y en MariaDB 11.4**.
+Procedimiento para subir el sistema y correr las migraciones sin sorpresas. Todo lo de esta guía se probó con copias de la base en **MySQL 8.4 y en MariaDB 11.4**, y la secuencia completa (migraciones 000 a 007 y consolidación) también sobre una copia con juego de caracteres **utf8mb3**, que es el de la base de producción de este sistema (MySQL 8.0). Lo único que no se corrió es MySQL 8.0 mismo: por eso conviene el ensayo del punto 2 de abajo.
 
 ## Antes de empezar
 
 1. **Averiguar el motor y la versión** de la base de producción (phpMyAdmin → pestaña SQL): `SELECT VERSION();`
    Se necesita MySQL 8.0.19 o superior, o MariaDB 10.2 o superior (restricciones `CHECK` y `DROP CONSTRAINT`). Con una versión menor, avisar antes de seguir.
-2. **Respaldo completo** (ver `docs/RESPALDOS.md`): con `scripts/respaldar_base.php` o con phpMyAdmin → Exportar → SQL. Guardarlo fuera del servidor.
-3. **No subir al servidor**: `.env` propio de desarrollo, `vendor/`, `tests/`, `db/` y `docs/`. `composer install` es solo para desarrollo. `scripts/` solo si el respaldo se programa en ese servidor.
+   Conviene averiguar también el juego de caracteres de las tablas (`SELECT table_name, table_collation FROM information_schema.tables WHERE table_schema = DATABASE();`). Las migraciones funcionan con tablas `utf8mb3` y `utf8mb4`.
+2. **Ensayo en una copia (recomendado, 10 minutos)**: exportá la base, importala en una base nueva del mismo servidor (por ejemplo `..._ensayo`) y corrí ahí las migraciones 000 a 004 desde phpMyAdmin. Prueba el motor y los cotejamientos reales sin tocar la base en uso. Después borrá la copia.
+3. **Respaldo completo** (ver `docs/RESPALDOS.md`): con `scripts/respaldar_base.php` o con phpMyAdmin → Exportar → SQL. Guardarlo fuera del servidor.
+4. **No subir al servidor**: `.env` propio de desarrollo, `vendor/`, `tests/`, `db/` y `docs/`. `composer install` es solo para desarrollo. `scripts/` solo si el respaldo se programa en ese servidor.
    (El `.htaccess` bloquea igual `vendor/`, `db/`, `docs/`, `scripts/`, `tests/` y los archivos `.env`, `.sql`, `.md`, pero lo mejor es que no estén.)
-4. **Cuentas con contraseña MD5**: ya no pueden ingresar. Seguí el paso 2 de *Cómo subirlo a producción* en `docs/SEGURIDAD.md` antes de subir el código.
+5. **Cuentas con contraseña MD5**: ya no pueden ingresar. Seguí el paso 2 de *Cómo subirlo a producción* en `docs/SEGURIDAD.md` antes de subir el código.
 
 ## Orden
 
@@ -50,3 +52,5 @@ Tras revertir y volver a aplicar la 005 quedan dos índices comunes de más (`fk
 - Las rendiciones se guardan con `INSERT`/`UPDATE` explícitos (no `ON DUPLICATE KEY UPDATE … AS alias`, que MariaDB no acepta).
 - El chequeo de cierre de semana compara versiones: no necesita triggers.
 - Renombrar una zona o un empleado en *Catálogos* actualiza también el nombre guardado en sus cierres, para que el historial no quede partido.
+- Los cruces por nombre de la migración 004 convierten la columna a `utf8mb4` antes de comparar (`CONVERT(... USING utf8mb4) COLLATE utf8mb4_unicode_ci`). Aplicar `COLLATE` directo a una columna `utf8mb3` da el error 1253.
+- Los textos libres (conceptos, motivos, nombres de catálogo) no admiten emojis ni otros caracteres de 4 bytes: `limpiar_texto()` los quita antes de guardar. Con columnas `utf8mb3` y el modo SQL estricto que usa el sistema, un emoji haría fallar todo el guardado (error 1366). Los acentos y la ñ no se tocan.

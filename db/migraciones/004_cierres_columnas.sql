@@ -8,8 +8,10 @@
 --  · Los importes pasan a NOT NULL DEFAULT 0.00.
 --
 -- Requiere haber aplicado la 003. Subir el código nuevo junto con esta migración.
--- Ojo con las colaciones: cierres_semanales usa utf8mb4_0900_ai_ci y los catálogos la de la base;
--- por eso los cruces por nombre fuerzan COLLATE utf8mb4_unicode_ci.
+-- Ojo con los juegos de caracteres: las tablas existentes pueden ser utf8mb3 (por ejemplo, en una base cuyo juego
+-- por defecto es utf8mb3) o utf8mb4 con otra colación que la de los catálogos nuevos. Por eso los cruces por nombre
+-- convierten la columna a utf8mb4 y fuerzan COLLATE utf8mb4_unicode_ci: aplicar COLLATE directo a una columna
+-- utf8mb3 da el error 1253.
 
 ALTER TABLE cierres_semanales
   ADD COLUMN tipo             ENUM('cobranza','jornal') NOT NULL DEFAULT 'cobranza' AFTER id,
@@ -28,12 +30,12 @@ ALTER TABLE cierres_semanales
 UPDATE cierres_semanales SET tipo = 'jornal' WHERE IFNULL(valor_hora, 0) > 0;
 
 UPDATE cierres_semanales c
-  JOIN zonas z ON z.nombre = c.zona COLLATE utf8mb4_unicode_ci
+  JOIN zonas z ON z.nombre = CONVERT(c.zona USING utf8mb4) COLLATE utf8mb4_unicode_ci
    SET c.zona_id = z.id
  WHERE c.tipo = 'cobranza';
 
 UPDATE cierres_semanales c
-  JOIN empleados e ON e.nombre = c.zona COLLATE utf8mb4_unicode_ci
+  JOIN empleados e ON e.nombre = CONVERT(c.zona USING utf8mb4) COLLATE utf8mb4_unicode_ci
    SET c.empleado_id = e.id
  WHERE c.tipo = 'jornal';
 
