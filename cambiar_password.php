@@ -69,9 +69,9 @@ $aviso = $aviso ?? flash_get();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Cambiar contraseña - Imperio Cierres</title>
-    <link rel="stylesheet" href="assets/css/skyline.css">
-    <link rel="stylesheet" href="assets/css/imperio.css">
-    <script src="assets/js/main.js" defer></script>
+    <link rel="stylesheet" href="<?= asset('assets/css/skyline.css') ?>">
+    <link rel="stylesheet" href="<?= asset('assets/css/imperio.css') ?>">
+    <script src="<?= asset('assets/js/main.js') ?>" defer></script>
 </head>
 <body>
     <?php include __DIR__ . '/includes/header.php'; ?>

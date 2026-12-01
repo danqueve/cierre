@@ -15,8 +15,12 @@ Procedimiento para subir el sistema y correr las migraciones sin sorpresas. Todo
 
 ## Orden
 
-1. **Subir el código.** Funciona con la base vieja: las pantallas nuevas muestran un aviso hasta que corre su migración.
-2. **Migraciones 000 a 004**, en orden, desde `db/migraciones/`. **Parar en el primer error**: no seguir con la siguiente.
+**Elegí un momento sin carga de datos** (nadie guardando cobranzas ni jornales) desde el paso 1 hasta que termine el 3.
+
+> **El orden importa: primero la base, después el código.** El código nuevo sobre una base sin migrar **falla**: el dashboard y los historiales dan un error fatal porque usan columnas que crea la migración 004. En cambio, el código viejo sigue funcionando sobre la base ya migrada hasta la 004 (las migraciones 000 a 004 solo agregan). Se comprobó pantalla por pantalla en cada etapa.
+
+1. **Migraciones 000 a 004**, en orden, desde `db/migraciones/`. **Parar en el primer error**: no seguir con la siguiente. El sistema viejo sigue andando.
+2. **Subir el código nuevo.** Con la base en el esquema 004 todo funciona; *Rendiciones* y *Semanas* avisan que falta su migración hasta el paso 4.
 3. **Consolidar los cierres sueltos** desde la pantalla *Revisión de datos* (solo admin). Antes de la 005 estas dos consultas tienen que dar 0:
    ```sql
    SELECT COUNT(*) FROM cierres_semanales WHERE vigente = 1 AND WEEKDAY(fecha_inicio) <> 0;

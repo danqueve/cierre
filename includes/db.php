@@ -33,6 +33,7 @@ date_default_timezone_set('America/Argentina/Buenos_Aires');
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/calculos.php';     // fórmulas de negocio (funciones puras)
 require_once __DIR__ . '/validacion.php';   // validación de formularios (funciones puras)
+require_once __DIR__ . '/assets.php';       // asset(): URL de CSS/JS con su fecha, para que el navegador no use versiones viejas
 enviar_hsts();
 sesion_iniciar();
 

@@ -332,11 +332,11 @@ $idPrecargadoFormulario = isset($old['cierre_precargado_id']) && is_string($old[
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Cargar Cierre Semanal</title>
-    <link rel="stylesheet" href="assets/css/skyline.css">
-    <link rel="stylesheet" href="assets/css/imperio.css">
-    <script src="assets/vendor/lucide-1.84.0.min.js"></script>
-    <script src="assets/js/main.js" defer></script>
-    <script src="assets/js/cargar.js" defer></script>
+    <link rel="stylesheet" href="<?= asset('assets/css/skyline.css') ?>">
+    <link rel="stylesheet" href="<?= asset('assets/css/imperio.css') ?>">
+    <script src="<?= asset('assets/vendor/lucide-1.84.0.min.js') ?>"></script>
+    <script src="<?= asset('assets/js/main.js') ?>" defer></script>
+    <script src="<?= asset('assets/js/cargar.js') ?>" defer></script>
 </head>
 <body data-pct-defecto="<?= e((string)(float)COMISION_DEFAULT) ?>">
 

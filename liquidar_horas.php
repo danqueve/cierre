@@ -46,12 +46,12 @@ $dias_nom = DIAS_LBL;
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" type="image/png" href="assets/img/logo.png">
     <title>Liquidación Horas - <?= e($cierre['zona']) ?></title>
-    <link rel="stylesheet" href="assets/css/skyline.css">
-    <link rel="stylesheet" href="assets/css/imperio.css">
-    <script src="assets/vendor/lucide-1.84.0.min.js"></script>
-    <script src="assets/vendor/html2pdf-0.10.1.bundle.min.js"></script>
-    <script src="assets/js/liquidar_horas.js" defer></script>
-    <script src="assets/js/main.js" defer></script>
+    <link rel="stylesheet" href="<?= asset('assets/css/skyline.css') ?>">
+    <link rel="stylesheet" href="<?= asset('assets/css/imperio.css') ?>">
+    <script src="<?= asset('assets/vendor/lucide-1.84.0.min.js') ?>"></script>
+    <script src="<?= asset('assets/vendor/html2pdf-0.10.1.bundle.min.js') ?>"></script>
+    <script src="<?= asset('assets/js/liquidar_horas.js') ?>" defer></script>
+    <script src="<?= asset('assets/js/main.js') ?>" defer></script>
 </head>
 <body data-auto-export="<?= $autoExport ? '1' : '0' ?>">
     <?php include __DIR__ . '/includes/header.php'; ?>

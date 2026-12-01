@@ -27,10 +27,10 @@ $diferencia = $comparacion['diferencia_bruto'];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Reporte Mensual - <?= e($meses[$mes_actual]) ?> <?= $anio_actual ?></title>
-    <link rel="stylesheet" href="assets/css/skyline.css">
-    <link rel="stylesheet" href="assets/css/imperio.css">
-    <script src="assets/vendor/lucide-1.84.0.min.js"></script>
-    <script src="assets/js/main.js" defer></script>
+    <link rel="stylesheet" href="<?= asset('assets/css/skyline.css') ?>">
+    <link rel="stylesheet" href="<?= asset('assets/css/imperio.css') ?>">
+    <script src="<?= asset('assets/vendor/lucide-1.84.0.min.js') ?>"></script>
+    <script src="<?= asset('assets/js/main.js') ?>" defer></script>
 </head>
 <body>
     <?php include __DIR__ . '/includes/header.php'; ?>

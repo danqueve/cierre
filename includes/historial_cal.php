@@ -279,10 +279,10 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $es_cob ? 'Historial de Cierres' : 'Historial de Horas' ?></title>
-    <link rel="stylesheet" href="assets/css/skyline.css">
-    <link rel="stylesheet" href="assets/css/imperio.css">
-    <script src="assets/vendor/lucide-1.84.0.min.js"></script>
-    <script src="assets/js/main.js" defer></script>
+    <link rel="stylesheet" href="<?= asset('assets/css/skyline.css') ?>">
+    <link rel="stylesheet" href="<?= asset('assets/css/imperio.css') ?>">
+    <script src="<?= asset('assets/vendor/lucide-1.84.0.min.js') ?>"></script>
+    <script src="<?= asset('assets/js/main.js') ?>" defer></script>
 </head>
 <body>
     <?php include __DIR__ . '/header.php'; ?>
@@ -535,6 +535,6 @@ $flash     = flash_get();   // aviso de la acción anterior (por ejemplo, "Liqui
     </main>
 
     <script type="application/json" id="datos-historial"><?= js($js_items) ?></script>
-    <script src="assets/js/historial.js" defer></script>
+    <script src="<?= asset('assets/js/historial.js') ?>" defer></script>
 </body>
 </html>
