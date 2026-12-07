@@ -157,7 +157,7 @@ function resumen_semana(PDO $pdo, string $lunes): array
     }
 
     $rendiciones = [];
-    $hayRendiciones = $cierres && esquema_version($pdo) >= ESQUEMA_RENDICIONES;
+    $hayRendiciones = $cierres && migracion_aplicada($pdo, ESQUEMA_RENDICIONES);
     if ($hayRendiciones) {
         $marcas = implode(',', array_fill(0, count($cierres), '?'));
         $stR = $pdo->prepare('SELECT * FROM rendiciones WHERE cierre_id IN (' . $marcas . ')');
@@ -168,7 +168,7 @@ function resumen_semana(PDO $pdo, string $lunes): array
     }
 
     $resumen = ['cierres' => count($cierres), 'bruto' => 0.0, 'comision' => 0.0, 'neto_rendir' => 0.0, 'gastos' => 0.0,
-                'rendiciones' => ['disponible' => esquema_version($pdo) >= ESQUEMA_RENDICIONES, 'pendientes' => 0, 'faltante' => 0.0, 'conciliadas' => 0]];
+                'rendiciones' => ['disponible' => migracion_aplicada($pdo, ESQUEMA_RENDICIONES), 'pendientes' => 0, 'faltante' => 0.0, 'conciliadas' => 0]];
     $conCierre = [];
     foreach ($cierres as $id => $c) {
         $liq = liquidar_cobranza($c['dias'], $c['saldo'], $c['desc'], $c['pct']);

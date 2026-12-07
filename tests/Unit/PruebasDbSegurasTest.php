@@ -31,6 +31,21 @@ final class PruebasDbSegurasTest extends TestCase
         }
     }
 
+    public function test_toda_prueba_que_escribe_en_la_base_comprueba_que_haya_transacciones(): void
+    {
+        $this->assertStringContainsString("engine <> 'InnoDB'", (string)file_get_contents(__DIR__ . '/../Db/ConexionDb.php'));
+        foreach (glob(__DIR__ . '/../Db/*Test.php') ?: [] as $archivo) {
+            $codigo = (string)file_get_contents($archivo);
+            if (preg_match('/beginTransaction|use ConexionDb/', $codigo)) {
+                $this->assertMatchesRegularExpression(
+                    '/conectarOSaltar\(|motivo_para_no_escribir\(/',
+                    $codigo,
+                    basename($archivo) . ' escribe en la base sin comprobar que las tablas tengan transacciones'
+                );
+            }
+        }
+    }
+
     public function test_la_conexion_de_pruebas_usa_el_mismo_modo_estricto_que_la_aplicacion(): void
     {
         $this->assertStringContainsString(

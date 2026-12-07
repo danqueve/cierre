@@ -23,7 +23,7 @@ $menu[] = ['semanas.php', 'Semanas', ['semanas.php'], '<rect x="3" y="4" width="
 $menu = array_values(array_filter($menu, static fn(array $item): bool => puede(PERMISO_PAGINA[$item[0]] ?? '')));
 $rol_u = ROLES[$rol_u] ?? $rol_u;
 $svg_logout = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>';
-$aviso_esquema = puede('sistema.avisos') && isset($pdo) && esquema_version($pdo) < ESQUEMA_REQUERIDO;
+$faltan_migraciones = puede('sistema.avisos') && isset($pdo) ? migraciones_faltantes(migraciones_aplicadas($pdo), ESQUEMA_REQUERIDO) : [];
 ?>
 <header class="imp-header no-print">
     <!-- Logo / Marca -->
@@ -58,9 +58,9 @@ $aviso_esquema = puede('sistema.avisos') && isset($pdo) && esquema_version($pdo)
     </button>
 </header>
 
-<?php if ($aviso_esquema): ?>
+<?php if ($faltan_migraciones): ?>
 <div class="imp-aviso no-print" role="alert">
-    Falta aplicar migraciones de la base de datos (aplicada: <?= (int)esquema_version($pdo) ?>, requerida: <?= ESQUEMA_REQUERIDO ?>). Corrélas en orden desde <strong>db/migraciones/</strong> para activar todas las protecciones.
+    Faltan aplicar migraciones de la base de datos: <strong><?= e(implode(', ', array_map(static fn(int $n): string => str_pad((string)$n, 3, '0', STR_PAD_LEFT), $faltan_migraciones))) ?></strong>. Corrélas en orden desde <strong>db/migraciones/</strong> y verificá con <strong>db/verificaciones/migraciones.sql</strong>.
 </div>
 <?php endif; ?>
 

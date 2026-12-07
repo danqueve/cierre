@@ -41,6 +41,9 @@ final class ConsolidarCierreTest extends TestCase
             self::markTestSkipped('No hay conexión local a MySQL para las pruebas de escritura transaccional.');
         }
 
+        if ($motivo = motivo_para_no_escribir(self::$pdo)) {
+            self::markTestSkipped($motivo);
+        }
         $version = (int)self::$pdo->query('SELECT MAX(version) FROM schema_migraciones')->fetchColumn();
         if ($version < 4) {
             self::markTestSkipped('Las pruebas de anulación requieren el esquema 004.');

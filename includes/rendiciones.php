@@ -62,7 +62,7 @@ function guardar_rendicion(
     bool $conciliar,
     string $motivoConciliacion = ''
 ): void {
-    if (esquema_version($pdo) < ESQUEMA_RENDICIONES) {
+    if (!migracion_aplicada($pdo, ESQUEMA_RENDICIONES)) {
         throw new RuntimeException('La migración 007 es necesaria para registrar rendiciones.');
     }
     if ($cierreId < 1 || $versionCierreEsperada < 0 || $versionRendicionEsperada < 0) {

@@ -15,7 +15,7 @@ function validar_lunes_semana(string $fecha): string
 
 function estado_semana(PDO $pdo, string $fecha): ?array
 {
-    if (esquema_version($pdo) < ESQUEMA_SEMANAS_CERRADAS) {
+    if (!migracion_aplicada($pdo, ESQUEMA_SEMANAS_CERRADAS)) {
         return null;
     }
     $lunes = validar_lunes_semana($fecha);
@@ -32,7 +32,7 @@ function semana_esta_cerrada(PDO $pdo, string $fecha): bool
 
 function asegurar_estado_semana_bloqueado(PDO $pdo, string $lunes): array
 {
-    if (esquema_version($pdo) < ESQUEMA_SEMANAS_CERRADAS) {
+    if (!migracion_aplicada($pdo, ESQUEMA_SEMANAS_CERRADAS)) {
         throw new RuntimeException('La migración 006 es necesaria para controlar semanas cerradas.');
     }
     if (!$pdo->inTransaction()) {
@@ -55,7 +55,7 @@ function exigir_semana_abierta(PDO $pdo, string $fecha): void
     if (!fecha_valida($fecha)) {
         throw new InvalidArgumentException('La fecha de la semana no es válida.');
     }
-    if (esquema_version($pdo) < ESQUEMA_SEMANAS_CERRADAS) {
+    if (!migracion_aplicada($pdo, ESQUEMA_SEMANAS_CERRADAS)) {
         return;
     }
     $lunes = semana_lunes($fecha);
@@ -67,7 +67,7 @@ function exigir_semana_abierta(PDO $pdo, string $fecha): void
 
 function checklist_cierre_semana(PDO $pdo, string $fecha): array
 {
-    if (esquema_version($pdo) < ESQUEMA_SEMANAS_CERRADAS) {
+    if (!migracion_aplicada($pdo, ESQUEMA_SEMANAS_CERRADAS)) {
         throw new RuntimeException('La migración 006 es necesaria para revisar el cierre semanal.');
     }
     $lunes = validar_lunes_semana($fecha);
@@ -117,7 +117,7 @@ function checklist_cierre_semana(PDO $pdo, string $fecha): array
         }
     }
 
-    $rendicionesDisponibles = esquema_version($pdo) >= ESQUEMA_RENDICIONES;
+    $rendicionesDisponibles = migracion_aplicada($pdo, ESQUEMA_RENDICIONES);
     $rendicionesPendientes = null;
     if ($rendicionesDisponibles) {
         $st = $pdo->prepare(

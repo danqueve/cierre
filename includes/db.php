@@ -83,14 +83,13 @@ require_once __DIR__ . '/esquema.php';
  * (por ejemplo, subieron el código antes de correr las migraciones).
  */
 function exigir_esquema(PDO $pdo, int $version): void {
-    if (esquema_version($pdo) >= $version) {
+    if (migracion_aplicada($pdo, $version)) {
         return;
     }
     http_response_code(503);
     echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Falta actualizar la base</title></head>'
        . '<body style="font-family:sans-serif;padding:3rem;max-width:40rem"><h1>Falta actualizar la base de datos</h1>'
-       . '<p>Esta pantalla necesita la migración ' . str_pad((string)$version, 3, '0', STR_PAD_LEFT) . ' de la base (versión actual: '
-       . str_pad((string)esquema_version($pdo), 3, '0', STR_PAD_LEFT) . ').</p>'
+       . '<p>Esta pantalla necesita la migración ' . str_pad((string)$version, 3, '0', STR_PAD_LEFT) . ' de la base, que todavía no está aplicada.</p>'
        . '<p>Pedile a un administrador que corra los archivos de <strong>db/migraciones</strong> en orden.</p></body></html>';
     exit;
 }

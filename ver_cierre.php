@@ -70,7 +70,8 @@ $descuentoCreditos = $liq['descuento'];
 $sueldoCobrador    = $liq['a_cobrar'];
 $netoRendir        = $liq['neto_rendir'];
 $rendicion = null;
-if ($esquemaActual >= ESQUEMA_RENDICIONES) {
+$hayRendiciones = migracion_aplicada($pdo, ESQUEMA_RENDICIONES);
+if ($hayRendiciones) {
     $stmtRendicion = $pdo->prepare('SELECT * FROM rendiciones WHERE cierre_id = ?');
     $stmtRendicion->execute([(int)$cierre['id']]);
     $rendicion = $stmtRendicion->fetch() ?: null;
@@ -204,7 +205,7 @@ $dias_nom = DIAS_LBL;
                         </div>
                     </div>
 
-                    <?php if ($esquemaActual >= ESQUEMA_RENDICIONES): ?>
+                    <?php if ($hayRendiciones): ?>
                         <?php
                         $diferenciaRendicion = $rendicion
                             ? conciliar_rendicion(

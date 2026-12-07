@@ -7,6 +7,24 @@ namespace Tests\Db;
 use PDO;
 
 /**
+ * Por qué NO se puede escribir en esta base desde una prueba (null si se puede). Sin InnoDB no hay transacciones:
+ * el rollback no desharía nada y las pruebas dejarían filas en la base. Toda prueba que escriba tiene que preguntarlo.
+ */
+function motivo_para_no_escribir(PDO $pdo): ?string
+{
+    $sinTransacciones = $pdo->query(
+        "SELECT table_name FROM information_schema.tables
+          WHERE table_schema = DATABASE() AND engine <> 'InnoDB'
+            AND table_name IN ('cierres_semanales', 'detalles_diarios', 'usuarios', 'auditoria', 'login_intentos',
+                               'zonas', 'empleados', 'semanas_estado', 'rendiciones')"
+    )->fetchAll(PDO::FETCH_COLUMN);
+
+    return $sinTransacciones
+        ? 'Hay tablas sin transacciones (' . implode(', ', $sinTransacciones) . '): las pruebas dejarían filas en la base. Ver db/verificaciones/migraciones.sql y db/reparaciones/.'
+        : null;
+}
+
+/**
  * Conexión y datos de prueba para los tests que usan la base local (.env).
  *
  * Cada test trabaja dentro de una transacción que SIEMPRE se revierte en tearDown: no queda nada en la base.
@@ -49,6 +67,10 @@ trait ConexionDb
 
         // Mismo modo que includes/db.php: un valor fuera de rango o un dato truncado falla en vez de corregirse en silencio
         self::$pdo->exec("SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'");
+
+        if ($motivo = motivo_para_no_escribir(self::$pdo)) {
+            self::markTestSkipped($motivo);
+        }
 
         $version = (int)self::$pdo->query('SELECT MAX(version) FROM schema_migraciones')->fetchColumn();
         if ($version < $esquemaMinimo) {
