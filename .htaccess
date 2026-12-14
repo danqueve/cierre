@@ -9,6 +9,19 @@ Options -Indexes
 # Sin PATH_INFO: /cargar.php/historial.php devuelve 404 en vez de ejecutar cargar.php
 AcceptPathInfo Off
 
+# Siempre por HTTPS: por http la contraseña y la clave de la tablet viajan sin cifrar.
+# No se redirige el desarrollo local (localhost, direcciones de la red interna, dominios .test y .local) ni la
+# comprobación con la que se renueva el certificado.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{ENV:HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1|\[::1\]|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|[^:]+\.(test|local|localhost))(:\d+)?$ [NC]
+    RewriteCond %{REQUEST_URI} !/\.well-known/acme-challenge/
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
 # El repositorio git nunca se sirve por web
 <IfModule mod_alias.c>
     RedirectMatch 404 "(^|/)\.git(/|$)"

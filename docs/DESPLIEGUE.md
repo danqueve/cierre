@@ -52,7 +52,7 @@ Subirlo no cambia la forma de trabajar: hasta que alguien tenga PIN y fiche, los
 ### Antes
 
 1. Correr `db/verificaciones/migraciones.sql`: 000 a 007 tienen que decir COMPLETA y la 008, SIN APLICAR.
-2. **El sitio tiene que abrir por HTTPS.** Sin HTTPS la clave de la tablet viaja sin cifrar y la pantalla no abre cuando se corta internet.
+2. **El sitio tiene que abrir por HTTPS.** Sin HTTPS la clave de la tablet viaja sin cifrar y la pantalla no abre cuando se corta internet. El `.htaccess` manda de `http` a `https`; si la tablet se había activado por `http`, hay que activarla de nuevo.
 3. Respaldo completo (`docs/RESPALDOS.md`).
 4. Una tablet (o un celular viejo) con Chrome o un navegador de kiosco como Fully Kiosk Browser, con cargador y wifi.
 
@@ -70,6 +70,7 @@ Subirlo no cambia la forma de trabajar: hasta que alguien tenga PIN y fiche, los
    curl -s -o /dev/null -w "%{http_code}" https://tu-sitio/api/estado.php     # 401: la API responde y pide una tablet
    curl -s -o /dev/null -w "%{http_code}" https://tu-sitio/api/_inicio.php    # 403: los archivos internos no se sirven
    curl -s -o /dev/null -w "%{http_code}" https://tu-sitio/kiosco/            # 200: la pantalla de la tablet
+   curl -s -o /dev/null -w "%{http_code}" http://tu-sitio/kiosco/             # 301: manda a https
    ```
 5. **Asistencia → Ajustes:** no tiene que aparecer el aviso de que falta `ASIS_PIN_SALT`. Cargar horario y tolerancia y dejar marcada *Permitir cargar a mano*.
 6. **Catálogos → Empleados:** un PIN de 5 dígitos para cada persona que vaya a fichar. Se le da en persona.

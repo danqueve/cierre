@@ -87,7 +87,7 @@ Se comprobó con Chrome real, recorriendo todas las pantallas con los tres roles
 |---|---|
 | XSS | `e()` en toda salida; avisos con `textContent`; `js()` (`json_encode` con `JSON_HEX_*`) si hace falta un objeto en JavaScript |
 | Errores | `error_log()` y mensaje genérico; sin `display_errors` salvo `APP_DEBUG=1` en un `.env` de desarrollo |
-| Servidor | `Options -Indexes`, `AcceptPathInfo Off`; `.git`, `includes/`, `db/`, `docs/`, `scripts/`, `tests/`, `vendor/`, los archivos `.env`, `.sql`, `.md`, `.log` y los de `api/` que empiezan con `_` no se sirven por web |
+| Servidor | `Options -Indexes`, `AcceptPathInfo Off`; `.git`, `includes/`, `db/`, `docs/`, `scripts/`, `tests/`, `vendor/`, los archivos `.env`, `.sql`, `.md`, `.log` y los de `api/` que empiezan con `_` no se sirven por web; por `http` redirige a `https` (salvo en desarrollo local; necesita `mod_rewrite`) |
 | Librerías | Copias locales en `assets/vendor/` (lucide, html2pdf): no se cargan scripts de terceros |
 | Zona horaria | `America/Argentina/Buenos_Aires` en PHP y `-03:00` en la conexión a MySQL |
 | Respaldos | Ver `docs/RESPALDOS.md` |
@@ -141,7 +141,7 @@ Si se filtra el `.env`, además de cambiar la contraseña de la base hay que cam
 3. Las migraciones de la base se corren como indica `docs/DESPLIEGUE.md`. Los eventos de seguridad usan la tabla `auditoria` (migración 002); la asistencia trae la suya (008) y sus pasos propios, en la misma guía.
 4. **Subir los archivos**, incluidas las carpetas `assets/js/`, `api/` y `kiosco/` completas y los `.htaccess`. `scripts/` solo si el respaldo se programa en ese servidor. No hace falta subir `db/`, `docs/`, `tests/`, `vendor/` ni `.env.example`.
 5. En el `.env` de producción **no definas `APP_DEBUG`** (o dejalo en `0`).
-6. **Verificá los encabezados**: `curl -sI https://tu-sitio/index.php` tiene que mostrar `Content-Security-Policy` con `script-src 'self'`, `X-Frame-Options: DENY` y, por HTTPS, `Strict-Transport-Security`.
+6. **Verificá los encabezados**: `curl -sI https://tu-sitio/index.php` tiene que mostrar `Content-Security-Policy` con `script-src 'self'`, `X-Frame-Options: DENY` y, por HTTPS, `Strict-Transport-Security`. Y `curl -sI http://tu-sitio/index.php` tiene que responder `301` hacia `https`.
 7. **Probá por rol** (administrador, supervisor, solo liquidaciones): ingresar, cargar un cobro, abrir un recibo de jornales (el PDF se descarga), cambiar de mes en el historial y entrar a una pantalla que no corresponde (tiene que volver al inicio con el aviso). Con la consola del navegador abierta no debería aparecer ningún error de política de contenido.
 
 Si el hosting responde **error 500** en todo el sitio, es que no permite alguna directiva del `.htaccess`: borrá las líneas `Options -Indexes` y `AcceptPathInfo Off` (la guarda de roles también funciona sin ellas).
