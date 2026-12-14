@@ -1,0 +1,108 @@
+:root {
+  --fondo: #101418;
+  --panel: #181e24;
+  --linea: #262f38;
+  --papel: #f2ece1;
+  --tenue: #8a96a3;
+  --bermellon: #ff5a36;
+  --menta: #3ddc97;
+  --ambar: #ffb547;
+  /* Tipografías del sistema: la tablet tiene que abrir igual sin internet y sin pedir nada afuera */
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Roboto Mono', monospace;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; background: var(--fondo); color: var(--papel); font-family: var(--sans); overflow: hidden; user-select: none; -webkit-user-select: none; }
+.oculto { display: none !important; }
+
+.kiosco { display: grid; grid-template-columns: 1.15fr 1fr; height: 100vh; height: 100dvh; }
+.col-reloj {
+  display: flex; flex-direction: column; justify-content: center; gap: 1.2rem;
+  padding: 5vh 5vw;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 39px, rgba(255,255,255,.025) 39px 40px),
+    radial-gradient(circle at 0% 100%, rgba(255,90,54,.16), transparent 55%);
+  border-right: 1px solid var(--linea);
+}
+.empresa { font-weight: 800; letter-spacing: .14em; text-transform: uppercase; font-size: .95rem; color: var(--bermellon); }
+.reloj { font-family: var(--mono); font-weight: 500; font-size: clamp(4.5rem, 13vw, 10rem); line-height: .9; letter-spacing: -.04em; }
+.reloj span { font-size: .35em; color: var(--tenue); letter-spacing: 0; margin-left: .15em; }
+.fecha { font-size: clamp(1.1rem, 2.2vw, 1.6rem); color: var(--tenue); }
+.instruccion { margin-top: 2vh; font-size: clamp(1.2rem, 2.4vw, 1.8rem); font-weight: 600; line-height: 1.3; }
+.instruccion small { font-weight: 400; color: var(--tenue); font-size: .62em; letter-spacing: .02em; }
+.estado { margin-top: auto; display: inline-flex; align-items: center; gap: .6rem; font-family: var(--mono); font-size: .9rem; color: var(--tenue); }
+.estado .punto { width: .7rem; height: .7rem; border-radius: 50%; background: var(--tenue); flex: none; }
+.estado.en-linea .punto { background: var(--menta); box-shadow: 0 0 0 4px rgba(61,220,151,.15); }
+.estado.sin-red .punto { background: var(--ambar); box-shadow: 0 0 0 4px rgba(255,181,71,.15); }
+
+/* Marcas que el servidor no aceptó: se avisan para que alguien las cargue a mano */
+.rechazadas {
+  font-size: .95rem; line-height: 1.4; color: var(--bermellon);
+  background: rgba(255,90,54,.1); border: 1px solid rgba(255,90,54,.4); border-radius: 12px; padding: .7rem .9rem;
+}
+.rechazadas b { display: block; margin-bottom: .2rem; }
+
+.col-pin { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3vh 4vw; gap: 1.6vh; }
+.aviso-dia {
+  font-size: 1.3rem; font-weight: 800; letter-spacing: .04em; text-align: center;
+  color: var(--fondo); background: var(--ambar); padding: .45em 1.2em; border-radius: 999px;
+}
+
+.puntos { display: flex; gap: 1.1rem; margin-top: .6vh; }
+.puntos i { width: 1.15rem; height: 1.15rem; border-radius: 50%; border: 2px solid var(--tenue); transition: background .12s, border-color .12s; }
+.puntos i.lleno { background: var(--papel); border-color: var(--papel); }
+.puntos.error { animation: sacudir .38s; }
+.puntos.error i { border-color: var(--bermellon); background: var(--bermellon); }
+@keyframes sacudir { 20%,60% { transform: translateX(-10px); } 40%,80% { transform: translateX(10px); } }
+.msg-pin { min-height: 1.4em; font-size: 1.05rem; color: var(--bermellon); font-weight: 600; text-align: center; }
+
+.teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(.6rem, 1.6vh, 1rem); width: min(100%, 360px); }
+.teclado button {
+  font-family: var(--mono); font-size: clamp(1.7rem, 4.4vh, 2.3rem); font-weight: 500; color: var(--papel);
+  background: var(--panel); border: 1px solid var(--linea); border-radius: 18px;
+  aspect-ratio: 1.35; cursor: pointer; transition: transform .06s, background .12s;
+}
+.teclado button:active { transform: scale(.95); background: #222a32; }
+.teclado .tecla-sec { color: var(--tenue); font-size: clamp(1.3rem, 3.4vh, 1.7rem); }
+.teclado.apagado { opacity: .35; pointer-events: none; }
+
+/* Confirmación */
+.confirmacion {
+  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem;
+  background: var(--fondo); text-align: center; padding: 4vh;
+  --acento: var(--menta); --halo: rgba(61,220,151,.18);
+  background-image: radial-gradient(circle at 50% 30%, var(--halo), transparent 60%);
+}
+.confirmacion.salida { --acento: var(--ambar); --halo: rgba(255,181,71,.18); }
+.confirmacion.aviso { --acento: var(--bermellon); --halo: rgba(255,90,54,.18); }
+.ok-inicial {
+  width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 3.4rem; font-weight: 800; color: var(--acento); border: 4px solid var(--acento); background: var(--panel);
+  margin-bottom: 1vh;
+}
+.ok-saludo { font-size: 1.4rem; color: var(--tenue); }
+.ok-nombre { font-size: clamp(2.2rem, 6vw, 3.6rem); font-weight: 800; letter-spacing: -.02em; }
+.ok-tipo {
+  margin-top: 1vh; font-weight: 800; letter-spacing: .2em; font-size: clamp(1.4rem, 3.4vw, 2rem);
+  color: var(--fondo); background: var(--acento); padding: .35em 1.1em; border-radius: 999px;
+}
+.ok-hora { font-family: var(--mono); font-size: clamp(3.5rem, 10vw, 6rem); line-height: 1; margin-top: 1vh; }
+.ok-nota { font-size: 1.25rem; min-height: 1.5em; color: var(--acento); font-weight: 600; }
+.ok-nota.tarde { color: var(--bermellon); background: rgba(255,90,54,.12); padding: .3em .9em; border-radius: 10px; }
+
+.activar { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1rem; padding: 10vw; text-align: center; }
+.activar h1 { font-size: 2.4rem; color: var(--bermellon); }
+.activar p { font-size: 1.2rem; color: var(--tenue); max-width: 34rem; line-height: 1.5; }
+
+/* En vertical (celular o tablet parada) el teclado ocupa el alto que sobra: aunque aparezca el aviso de marcas
+   rechazadas, la última fila (el 0) nunca queda fuera de la pantalla. */
+@media (orientation: portrait) {
+  .kiosco { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .col-reloj { border-right: 0; border-bottom: 1px solid var(--linea); padding: 3vh 6vw; gap: .5rem; }
+  .instruccion { margin-top: .5vh; }
+  .estado { margin-top: 1vh; }
+  .rechazadas { font-size: .85rem; padding: .5rem .7rem; }
+  .col-pin { min-height: 0; justify-content: flex-start; padding: 2vh 5vw 2.5vh; gap: 1vh; }
+  .teclado { flex: 1 1 0; min-height: 0; width: min(100%, 420px); grid-template-rows: repeat(4, minmax(0, 1fr)); }
+  .teclado button { aspect-ratio: auto; min-height: 0; }
+}

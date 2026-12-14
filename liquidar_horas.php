@@ -64,9 +64,20 @@ $dias_nom = DIAS_LBL;
                     <span class="imp-kicker sage">Vista de impresión · A4</span>
                     <h2>Liquidación de <?= e($cierre['zona']) ?></h2>
                 </div>
-                <a href="cargar_horas.php?id=<?= (int)$cierre['id'] ?>" class="btn btn-secondary">
-                    <i data-lucide="arrow-left" style="width:16px; height:16px;"></i> Editar horarios
-                </a>
+                <?php if (($cierre['origen'] ?? 'manual') !== 'fichaje'): ?>
+                    <a href="cargar_horas.php?id=<?= (int)$cierre['id'] ?>" class="btn btn-secondary">
+                        <i data-lucide="arrow-left" style="width:16px; height:16px;"></i> Editar horarios
+                    </a>
+                <?php else: ?>
+                    <?php if (puede('asistencia.ver')): ?>
+                        <a href="fichajes.php?lunes=<?= e($cierre['fecha_inicio']) ?>" class="btn btn-secondary">
+                            <i data-lucide="arrow-left" style="width:16px; height:16px;"></i> Volver a Fichajes
+                        </a>
+                    <?php endif; ?>
+                    <?php if (puede('asistencia.gestionar')): ?>
+                        <a href="cargar_horas.php?id=<?= (int)$cierre['id'] ?>" class="btn btn-secondary">Editar importes</a>
+                    <?php endif; ?>
+                <?php endif; ?>
                 <button type="button" data-print class="btn btn-primary">
                     <i data-lucide="printer" style="width:16px; height:16px;"></i> Imprimir / Guardar PDF
                 </button>

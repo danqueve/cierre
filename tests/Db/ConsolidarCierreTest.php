@@ -32,7 +32,7 @@ final class ConsolidarCierreTest extends TestCase
 
         try {
             self::$pdo = new PDO(
-                'mysql:host=' . ($env['DB_HOST'] ?? 'localhost') . ';dbname=' . ($env['DB_NAME'] ?? 'c2881399_cierres') . ';charset=utf8mb4',
+                dsn_de_pruebas($env),
                 $env['DB_USER'] ?? 'root',
                 $env['DB_PASS'] ?? '',
                 [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]

@@ -143,6 +143,22 @@ $flash = flash_get();
                 <?php endif; ?>
             </div>
 
+            <?php if (migracion_aplicada($pdo, ESQUEMA_ASISTENCIA)): ?>
+                <div>
+                    <h3>Fichajes sin liquidar</h3>
+                    <?php if ($checklist['fichajes_sin_liquidar']): ?>
+                        <ul>
+                            <?php foreach ($checklist['fichajes_sin_liquidar'] as $pendiente): ?>
+                                <li><a href="fichajes.php?lunes=<?= e($lunes) ?>#emp-<?= (int)$pendiente['id'] ?>"><?= e($pendiente['nombre']) ?></a></li>
+                            <?php endforeach; ?>
+                        </ul>
+                        <p>Fichó en la tablet y no tiene liquidación. Liquidalo (o anulá las marcas si son un error) antes de cerrar.</p>
+                    <?php else: ?>
+                        <p>Todos los que ficharon tienen su liquidación.</p>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
             <div>
                 <h3>Rendiciones</h3>
                 <?php if (!$checklist['rendiciones_disponibles']): ?>

@@ -132,12 +132,16 @@ function checklist_cierre_semana(PDO $pdo, string $fecha): array
         $rendicionesPendientes = $st->fetchAll();
     }
 
+    // Quien fichó y no tiene liquidación quedaría sin poder cobrarse una vez cerrada la semana
+    $fichajesSinLiquidar = migracion_aplicada($pdo, ESQUEMA_ASISTENCIA) ? asis_sin_liquidar($pdo, $lunes) : [];
+
     $semanaCompleta = sumar_dias($lunes, 7) <= date('Y-m-d');
     // Las zonas activas sin cierre NO bloquean: no todas las zonas operan todas las semanas. El administrador tiene que
     // confirmar al cerrar que esas zonas no tuvieron actividad (ver cerrar_semana) y la confirmación queda auditada.
     $bloqueada = !$semanaCompleta
         || !$rendicionesDisponibles
         || $horariosSospechosos !== []
+        || $fichajesSinLiquidar !== []
         || ($rendicionesPendientes !== null && $rendicionesPendientes !== []);
 
     return [
@@ -148,6 +152,7 @@ function checklist_cierre_semana(PDO $pdo, string $fecha): array
         'horarios_sospechosos' => $horariosSospechosos,
         'rendiciones_disponibles' => $rendicionesDisponibles,
         'rendiciones_pendientes' => $rendicionesPendientes,
+        'fichajes_sin_liquidar' => $fichajesSinLiquidar,
         'bloqueada' => $bloqueada,
     ];
 }

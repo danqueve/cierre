@@ -105,6 +105,37 @@ function actualizarEmpleado() {
     }
 }
 
+// Carga a mano: avisa si esa persona fichó en la tablet la semana elegida (el servidor lo controla al guardar)
+function avisarFichaje() {
+    const form = document.querySelector('form[data-fichajes]');
+    if (!form) return;
+    const aviso = document.getElementById('aviso-fichaje');
+    const enlace = document.getElementById('aviso-fichaje-enlace');
+    const boton = form.querySelector('button[type="submit"]');
+    const elegido = form.querySelector('input[name="zona"]:checked');
+    const fecha = form.querySelector('input[name="fecha_inicio"]').value;
+    const lunes = fecha ? lunesDe(fecha) : '';
+    const ficharon = JSON.parse(form.dataset.fichajes)[lunes] || [];
+    const ficho = !!elegido && ficharon.indexOf(Number(elegido.dataset.empId)) !== -1;
+    const soloFichaje = ficho && form.dataset.manual === '0';
+
+    aviso.hidden = !ficho;
+    boton.disabled = soloFichaje;
+    enlace.hidden = !ficho || form.dataset.liquida !== '1';
+    if (!ficho) return;
+    document.getElementById('aviso-fichaje-texto').innerText = elegido.value + ' fichó en la tablet esa semana. '
+        + (soloFichaje ? 'Se liquida con sus fichajes, no a mano. ' : 'Podés liquidar con sus fichajes o seguir cargando a mano. ');
+    enlace.href = 'cargar_horas.php?fichaje=' + encodeURIComponent(elegido.dataset.empId) + '&lunes=' + encodeURIComponent(lunes);
+}
+
+// 'AAAA-MM-DD' -> el lunes de esa semana, sin pasar por zonas horarias
+function lunesDe(fecha) {
+    const p = fecha.split('-').map(Number);
+    const d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+}
+
 // Cualquier campo que se escribe vuelve a calcular las horas (antes lo hacía un oninput en cada campo)
 document.addEventListener('input', function(e) {
     if (e.target instanceof HTMLInputElement) calcularHoras();
@@ -118,4 +149,7 @@ window.addEventListener('load', function() {
     if (repetir) repetir.addEventListener('click', repetirLunes);
     document.querySelector('input[name="fecha_inicio"]').addEventListener('change', actualizarFechas);
     document.querySelectorAll('input[name="zona"]').forEach(r => r.addEventListener('change', actualizarEmpleado));
+    document.querySelector('input[name="fecha_inicio"]').addEventListener('change', avisarFichaje);
+    document.querySelectorAll('input[name="zona"]').forEach(r => r.addEventListener('change', avisarFichaje));
+    avisarFichaje();
 });

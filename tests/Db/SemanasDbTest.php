@@ -31,7 +31,8 @@ final class SemanasDbTest extends TestCase
             exigir_semana_abierta(self::$pdo, sumar_dias($lunes, 3));   // cualquier día de la semana
             $this->fail('Una semana cerrada no debería admitir cambios.');
         } catch (RuntimeException $e) {
-            $this->assertStringContainsString('cerrada', $e->getMessage());
+            // Texto completo: la excepción de fail() también es RuntimeException y su mensaje dice "cerrada"
+            $this->assertStringContainsString('La semana está cerrada', $e->getMessage());
         }
 
         try {

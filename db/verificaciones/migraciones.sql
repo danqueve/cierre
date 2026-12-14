@@ -75,6 +75,20 @@ SELECT e.mig AS migracion,
         UNION ALL SELECT '007', 'restriccion', 'rendiciones', 'fk_rendicion_cierre', 'clave foránea fk_rendicion_cierre'
         UNION ALL SELECT '007', 'restriccion', 'rendiciones', 'ck_rendicion_montos_no_negativos', 'regla ck_rendicion_montos_no_negativos'
         UNION ALL SELECT '007', 'restriccion', 'rendiciones', 'ck_rendicion_estado', 'regla ck_rendicion_estado'
+        UNION ALL SELECT '008', 'tabla', 'asis_dispositivos', '', 'tabla asis_dispositivos en InnoDB'
+        UNION ALL SELECT '008', 'tabla', 'asis_marcas', '', 'tabla asis_marcas en InnoDB'
+        UNION ALL SELECT '008', 'tabla', 'asis_config', '', 'tabla asis_config en InnoDB'
+        UNION ALL SELECT '008', 'indice', 'asis_dispositivos', 'uq_asis_dispositivos_token', 'clave uq_asis_dispositivos_token'
+        UNION ALL SELECT '008', 'indice', 'asis_marcas', 'uq_asis_marcas_uuid', 'clave uq_asis_marcas_uuid'
+        UNION ALL SELECT '008', 'restriccion', 'asis_marcas', 'fk_asis_marca_empleado', 'clave foránea fk_asis_marca_empleado'
+        UNION ALL SELECT '008', 'restriccion', 'asis_marcas', 'fk_asis_marca_dispositivo', 'clave foránea fk_asis_marca_dispositivo'
+        UNION ALL SELECT '008', 'restriccion', 'asis_marcas', 'ck_asis_marca_origen', 'regla ck_asis_marca_origen'
+        UNION ALL SELECT '008', 'restriccion', 'asis_marcas', 'ck_asis_marca_anulacion', 'regla ck_asis_marca_anulacion'
+        UNION ALL SELECT '008', 'columna', 'empleados', 'pin_hash', 'columna empleados.pin_hash'
+        UNION ALL SELECT '008', 'indice', 'empleados', 'uq_empleados_pin', 'clave única empleados.uq_empleados_pin'
+        UNION ALL SELECT '008', 'obligatoria', 'cierres_semanales', 'origen', 'cierres_semanales.origen NOT NULL'
+        UNION ALL SELECT '008', 'columna', 'cierres_semanales', 'liquidado_en', 'columna cierres_semanales.liquidado_en'
+        UNION ALL SELECT '008', 'restriccion', 'cierres_semanales', 'ck_cierre_origen', 'regla ck_cierre_origen'
       ) o
   ) e
   LEFT JOIN schema_migraciones m ON m.version = e.mig

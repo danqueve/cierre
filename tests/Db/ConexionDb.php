@@ -7,6 +7,19 @@ namespace Tests\Db;
 use PDO;
 
 /**
+ * DSN de las pruebas de base. Por defecto, la base del .env. Para correrlas contra una copia descartable
+ * (por ejemplo, otro motor) se pueden pasar CIERRES_TEST_DB (nombre de la base) y CIERRES_TEST_PORT (puerto).
+ *
+ * @param array<string, string> $env lo leído del .env
+ */
+function dsn_de_pruebas(array $env): string
+{
+    $puerto = (int)getenv('CIERRES_TEST_PORT');
+    return 'mysql:host=' . ($env['DB_HOST'] ?? 'localhost') . ($puerto > 0 ? ';port=' . $puerto : '')
+        . ';dbname=' . (getenv('CIERRES_TEST_DB') ?: ($env['DB_NAME'] ?? 'c2881399_cierres')) . ';charset=utf8mb4';
+}
+
+/**
  * Por qué NO se puede escribir en esta base desde una prueba (null si se puede). Sin InnoDB no hay transacciones:
  * el rollback no desharía nada y las pruebas dejarían filas en la base. Toda prueba que escriba tiene que preguntarlo.
  */
@@ -16,7 +29,8 @@ function motivo_para_no_escribir(PDO $pdo): ?string
         "SELECT table_name FROM information_schema.tables
           WHERE table_schema = DATABASE() AND engine <> 'InnoDB'
             AND table_name IN ('cierres_semanales', 'detalles_diarios', 'usuarios', 'auditoria', 'login_intentos',
-                               'zonas', 'empleados', 'semanas_estado', 'rendiciones')"
+                               'zonas', 'empleados', 'semanas_estado', 'rendiciones',
+                               'asis_marcas', 'asis_dispositivos', 'asis_config')"
     )->fetchAll(PDO::FETCH_COLUMN);
 
     return $sinTransacciones
@@ -30,6 +44,9 @@ function motivo_para_no_escribir(PDO $pdo): ?string
  * Cada test trabaja dentro de una transacción que SIEMPRE se revierte en tearDown: no queda nada en la base.
  * Los datos de prueba usan una semana de 2099 y zonas/empleados creados dentro de la transacción, así nunca se
  * mezclan con los cierres reales. Si la base no tiene el esquema que el test necesita, el test se saltea.
+ *
+ * Para correrlas contra una copia descartable en vez de la base del .env: CIERRES_TEST_DB=nombre_de_la_copia
+ * (y CIERRES_TEST_PORT=3307 si está en otro servidor).
  */
 trait ConexionDb
 {
@@ -56,7 +73,7 @@ trait ConexionDb
 
         try {
             self::$pdo = new PDO(
-                'mysql:host=' . ($env['DB_HOST'] ?? 'localhost') . ';dbname=' . ($env['DB_NAME'] ?? 'c2881399_cierres') . ';charset=utf8mb4',
+                dsn_de_pruebas($env),
                 $env['DB_USER'] ?? 'root',
                 $env['DB_PASS'] ?? '',
                 [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
@@ -135,6 +152,18 @@ trait ConexionDb
              VALUES (?, 'LUNES', 100000, 50000, 0)"
         )->execute([$id]);
         return $id;
+    }
+
+    /** Empleado activo creado dentro de la transacción (nunca se mezcla con los reales). */
+    protected function crearEmpleado(?string $pinHash = null): array
+    {
+        $nombre = '__phpunit_' . bin2hex(random_bytes(5));
+        self::$pdo->prepare('INSERT INTO empleados (nombre, valor_hora, activo) VALUES (?, 1000, 1)')->execute([$nombre]);
+        $id = (int)self::$pdo->lastInsertId();
+        if ($pinHash !== null) {
+            self::$pdo->prepare('UPDATE empleados SET pin_hash = ? WHERE id = ?')->execute([$pinHash, $id]);
+        }
+        return ['id' => $id, 'nombre' => $nombre];
     }
 
     protected function versionDelCierre(int $cierreId): int

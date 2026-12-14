@@ -26,8 +26,14 @@ try {
     if ($id === false || $version === false) {
         throw new InvalidArgumentException('El cierre o su versión no son válidos.');
     }
+    // Hay que mirarlo antes: al restaurar se borra la fecha de anulación
+    $marcasCambiadas = migracion_aplicada($pdo, ESQUEMA_ASISTENCIA) && asis_marcas_cambiadas_desde_anulacion($pdo, (int)$id);
     restaurar_cierre($pdo, (int)$id, (int)$version, $motivo);
-    flash_set('Liquidación restaurada correctamente.');
+    if ($marcasCambiadas) {
+        flash_set('Liquidación restaurada con los horarios de antes. Ojo: las marcas de esa semana cambiaron después de anularla. Si no coinciden, anulala y volvé a liquidar desde Fichajes.', 'info');
+    } else {
+        flash_set('Liquidación restaurada correctamente.');
+    }
 } catch (PDOException $e) {
     error_log('[cierres] restaurar_cierre id=' . (int)$id . ': ' . $e->getMessage());
     flash_set('No se pudo restaurar la liquidación. Revisá si ya existe un cierre vigente para esa semana.', 'error');

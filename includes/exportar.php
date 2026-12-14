@@ -124,6 +124,66 @@ function filas_csv_jornales(array $reporte): array
     return $filas;
 }
 
+/**
+ * Filas del CSV de los fichajes de una semana: una por empleado y día con marcas. Los que ya están liquidados salen con
+ * los horarios que se pagaron, igual que en la pantalla.
+ *
+ * @param array<int, array<string, mixed>> $resumen lo que devuelve asis_resumen_semana()
+ * @return array<int, array<int, mixed>>
+ */
+function filas_csv_fichajes(array $resumen, string $lunes): array
+{
+    $filas = [
+        ['Fichajes de la semana'],
+        ['Semana del', date('d/m/Y', strtotime($lunes))],
+        [],
+        ['Empleado', 'Fecha', 'Día', 'Marcas', 'Entrada', 'Salida', 'Horas', 'Tardanza (min)', 'Observaciones', 'Estado de la semana'],
+    ];
+    foreach ($resumen as $emp) {
+        $pagado = $emp['liquidado'];
+        foreach ($emp['semana']['dias'] as $fecha => $j) {
+            $marcas = $emp['marcas'][$fecha] ?? [];
+            $pago = $pagado !== null && $j['dia'] !== null ? ($pagado['dias'][$j['dia']] ?? null) : null;
+            if ($marcas === [] && $pago === null) {
+                continue;
+            }
+            $entrada = $salida = '';
+            $minutos = 0;
+            if ($pagado !== null) {
+                if ($pago !== null) {
+                    [$entrada, $salida, $minutos] = [$pago['entrada'], $pago['salida'], $pago['minutos']];
+                }
+            } elseif ($j['estado'] === 'completa') {
+                [$entrada, $salida, $minutos] = [substr((string)$j['entrada'], 0, 5), substr((string)$j['salida'], 0, 5), $j['minutos']];
+            }
+
+            $horas = [];
+            $notas = [];
+            foreach ($marcas as $m) {
+                if ($m['anulada']) {
+                    $notas[] = $m['hora'] . ' anulada: ' . $m['motivo_anulacion'];
+                    continue;
+                }
+                $horas[] = $m['hora'];
+                if ($m['origen'] === 'manual') {
+                    $notas[] = $m['hora'] . ' a mano: ' . $m['motivo'];
+                }
+            }
+            foreach ($j['avisos'] as $aviso) {
+                if ($aviso !== 'tardanza') {
+                    $notas[] = asis_texto_aviso($aviso);
+                }
+            }
+
+            $filas[] = [
+                $emp['nombre'], date('d/m/Y', strtotime($fecha)), explode(' ', asis_fecha_corta($fecha))[0], implode(' ', $horas),
+                $entrada, $salida, (float)round($minutos / 60, 2), (int)$j['tardanza'], implode('. ', $notas), $emp['situacion']['texto'],
+            ];
+        }
+    }
+    return $filas;
+}
+
 /** Nombre del archivo del reporte: tipo, mes, criterio y, si es el detalle de una zona, la zona. @param array<string, mixed> $reporte */
 function nombre_csv_reporte(string $tipo, array $reporte): string
 {

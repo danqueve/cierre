@@ -1,0 +1,4 @@
+# Los archivos que empiezan con guion bajo son de uso interno de la API: no se piden por web
+<FilesMatch "^_">
+    Require all denied
+</FilesMatch>

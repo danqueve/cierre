@@ -2,6 +2,7 @@
 require __DIR__ . '/includes/db.php';
 requiere_permiso('catalogos.gestionar');
 exigir_esquema($pdo, 3);
+$conPin = migracion_aplicada($pdo, ESQUEMA_ASISTENCIA);   // el PIN de la tablet de asistencia llega con la 008
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
@@ -18,6 +19,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $porcentaje = validar_porcentaje($_POST['porcentaje_comision'] ?? '6', 'El porcentaje', $errores);
         } else {
             $valorHora = validar_importe($_POST['valor_hora'] ?? '', 'El valor hora', $errores);
+        }
+        $pinNuevo = null;
+        $quitarPin = false;
+        if ($tipo === 'empleado' && $conPin) {
+            $quitarPin = isset($_POST['quitar_pin']);
+            $pin = is_string($_POST['pin'] ?? null) ? trim($_POST['pin']) : '';
+            if ($pin !== '' && !$quitarPin) {
+                try {
+                    $pinNuevo = asis_pin_para_empleado($pdo, $id, $pin, $errores);
+                } catch (PDOException $e) {
+                    error_log('[cierres] catalogos.php: ' . $e->getMessage());
+                    $errores[] = 'No se pudo revisar el PIN.';
+                } catch (RuntimeException $e) {
+                    $errores[] = $e->getMessage();
+                }
+            }
         }
         if ($errores) {
             flash_set(implode(' ', $errores), 'error');
@@ -53,6 +70,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ->execute([$nombre, $valorHora ?: null, $administrativo, $activo]);
                     $id = (int)$pdo->lastInsertId();
                 }
+                if ($pinNuevo !== null || $quitarPin) {
+                    $pdo->prepare('UPDATE empleados SET pin_hash = ? WHERE id = ?')->execute([$pinNuevo, $id]);
+                }
                 $st = $pdo->prepare('SELECT * FROM empleados WHERE id = ?');
                 $st->execute([$id]); $despues = $st->fetch() ?: null;
             }
@@ -63,9 +83,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $id && $antes ? 'editar_catalogo' : 'crear_catalogo',
                 $tipo,
                 $id,
-                $antes,
-                $despues,
+                asis_empleado_para_auditoria($antes),
+                asis_empleado_para_auditoria($despues),
                 'Administración de catálogos' . ($renombrados > 0 ? ' · nombre actualizado en ' . $renombrados . ' cierres' : '')
+                    . ($pinNuevo !== null ? ' · PIN cargado' : '') . ($quitarPin ? ' · PIN quitado' : '')
             );
             $pdo->commit();
             flash_set('Catálogo actualizado correctamente.' . ($renombrados > 0 ? ' El nombre también se actualizó en ' . $renombrados . ' cierres ya cargados.' : ''));
@@ -123,13 +144,21 @@ $flash = flash_get();
         </section>
         <section class="imp-section">
             <h2>Empleados</h2>
+            <?php if ($conPin): ?>
+                <p class="imp-ayuda">El PIN de <?= ASIS_PIN_LARGO ?> números es con el que la persona ficha en la tablet. Dejalo vacío para no cambiarlo; no se puede ver después, solo reemplazar.</p>
+            <?php endif; ?>
             <?php foreach ($empleados as $e): ?>
-                <form method="POST" class="imp-row" style="margin-bottom:8px;">
+                <form method="POST" class="imp-row imp-emp">
                     <?= csrf_field() ?><input type="hidden" name="tipo" value="empleado"><input type="hidden" name="id" value="<?= (int)$e['id'] ?>">
-                    <input class="input" name="nombre" value="<?= e($e['nombre']) ?>" required style="max-width:260px">
+                    <input class="input" name="nombre" value="<?= e($e['nombre']) ?>" required style="max-width:220px">
                     <input class="input" name="valor_hora" type="number" min="0" step="0.01" value="<?= e($e['valor_hora'] ?? '') ?>" placeholder="Valor hora" style="max-width:120px">
                     <label><input type="checkbox" name="es_administrativo" <?= $e['es_administrativo'] ? 'checked' : '' ?>> Administrativo</label>
                     <label><input type="checkbox" name="activo" <?= $e['activo'] ? 'checked' : '' ?>> Activo</label>
+                    <?php if ($conPin): ?>
+                        <input class="input" name="pin" inputmode="numeric" pattern="\d{<?= ASIS_PIN_LARGO ?>}" maxlength="<?= ASIS_PIN_LARGO ?>" autocomplete="off"
+                               placeholder="<?= $e['pin_hash'] !== null ? 'Cambiar PIN' : 'Sin PIN' ?>" aria-label="PIN de <?= e($e['nombre']) ?>" style="max-width:130px">
+                        <?php if ($e['pin_hash'] !== null): ?><label><input type="checkbox" name="quitar_pin"> Quitar PIN</label><?php endif; ?>
+                    <?php endif; ?>
                     <button class="btn btn-secondary" type="submit">Guardar</button>
                 </form>
             <?php endforeach; ?>
@@ -139,6 +168,10 @@ $flash = flash_get();
                 <input class="input" name="valor_hora" type="number" min="0" step="0.01" placeholder="Valor hora" style="max-width:120px">
                 <label><input type="checkbox" name="es_administrativo"> Administrativo</label>
                 <label><input type="checkbox" name="activo" checked> Activo</label>
+                <?php if ($conPin): ?>
+                    <input class="input" name="pin" inputmode="numeric" pattern="\d{<?= ASIS_PIN_LARGO ?>}" maxlength="<?= ASIS_PIN_LARGO ?>" autocomplete="off"
+                           placeholder="PIN (opcional)" aria-label="PIN del nuevo empleado" style="max-width:130px">
+                <?php endif; ?>
                 <button class="btn btn-primary" type="submit">Agregar empleado</button>
             </form>
         </section>

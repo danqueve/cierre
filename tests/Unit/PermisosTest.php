@@ -42,6 +42,8 @@ final class PermisosTest extends TestCase
             'registro de cambios'             => ['auditoria.ver',         true,  false, false],
             'revisión de datos'               => ['datos.revisar',         true,  false, false],
             'avisos técnicos'                 => ['sistema.avisos',        true,  false, false],
+            'ver asistencia'                  => ['asistencia.ver',        true,  true,  false],
+            'corregir asistencia'             => ['asistencia.gestionar',  true,  false, false],
         ];
     }
 
@@ -219,7 +221,7 @@ final class PermisosTest extends TestCase
     public function test_el_supervisor_no_abre_ninguna_pantalla_de_administracion(): void
     {
         $abiertas = array_keys(array_filter(PERMISO_PAGINA, static fn (string $a): bool => rol_puede('supervisor', $a)));
-        foreach (['anular_cierre.php', 'eliminar_cierre.php', 'restaurar_cierre.php', 'semanas.php', 'catalogos.php', 'crear_usuario.php', 'registro_cambios.php', 'revision_datos.php'] as $pagina) {
+        foreach (['anular_cierre.php', 'eliminar_cierre.php', 'restaurar_cierre.php', 'semanas.php', 'catalogos.php', 'crear_usuario.php', 'registro_cambios.php', 'revision_datos.php', 'asistencia_ajustes.php'] as $pagina) {
             $this->assertNotContains($pagina, $abiertas, "el supervisor no debería abrir $pagina");
         }
     }

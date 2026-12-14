@@ -7,6 +7,13 @@ $aviso = null;   // aviso para el toast: ['m' => texto, 't' => tipo]
 $dias = DIAS;
 $empleados = empleados_activos($pdo);
 
+// Asistencia (migración 008): liquidar con lo que se fichó en la tablet
+$conAsistencia = migracion_aplicada($pdo, ESQUEMA_ASISTENCIA);
+$puedeLiquidarFichajes = $conAsistencia && puede('asistencia.gestionar');
+$manualPermitida = !$conAsistencia || asis_carga_manual_permitida($pdo);
+$fichaje = null;          // datos del formulario en modo fichaje (null = carga a mano de siempre)
+$valoresEnviados = null;  // lo que se escribió, para no perderlo si algo falla al liquidar
+
 // Modo edición: cargar datos existentes si se pasa ?id=X
 $editando    = false;
 $cierre_edit = null;
@@ -19,6 +26,11 @@ if (isset($_GET['id']) && is_numeric($_GET['id'])) {
     if ($cierre_edit && tipo_de_cierre($cierre_edit) === 'jornal' && (int)($cierre_edit['vigente'] ?? 1) === 1) {
         if (semana_esta_cerrada($pdo, semana_lunes((string)$cierre_edit['fecha_inicio']))) {
             flash_set('La semana está cerrada. Un administrador debe reabrirla antes de editar la liquidación.', 'error');
+            header('Location: historial_horas.php');
+            exit;
+        }
+        if (($cierre_edit['origen'] ?? 'manual') === 'fichaje' && !$puedeLiquidarFichajes) {
+            flash_set('Esa liquidación salió de los fichajes: solo el administrador la puede cambiar.', 'error');
             header('Location: historial_horas.php');
             exit;
         }
@@ -41,6 +53,68 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: cargar_horas.php');
         exit;
     }
+    // Una liquidación por fichaje se reconoce por lo que dice la base, no por lo que mande el formulario
+    $editaFichaje = $editando && ($cierre_edit['origen'] ?? 'manual') === 'fichaje'
+        && (int)($_POST['cierre_id'] ?? 0) === (int)$cierre_edit['id'];
+    if (!$editaFichaje && $conAsistencia && (int)($_POST['cierre_id'] ?? 0) > 0) {
+        $st = $pdo->prepare('SELECT origen FROM cierres_semanales WHERE id = ?');
+        $st->execute([(int)$_POST['cierre_id']]);
+        if ($st->fetchColumn() === 'fichaje') {
+            flash_set('Esa liquidación salió de los fichajes: abrila desde el historial para cambiar los importes.', 'error');
+            header('Location: historial_horas.php');
+            exit;
+        }
+    }
+    if ($editaFichaje || isset($_POST['fichaje_empleado'])) {
+        if (!$puedeLiquidarFichajes) {
+            flash_set('Solo el administrador liquida desde los fichajes.', 'error');
+            header('Location: historial_horas.php');
+            exit;
+        }
+        $errores = [];
+        $importes = [
+            'valor_hora' => (float)validar_importe($_POST['valor_hora'] ?? '', 'El valor hora', $errores),
+            'extras' => (float)validar_importe($_POST['saldo_favor'] ?? '', 'Los ingresos extra', $errores),
+            'extras_concepto' => limpiar_texto($_POST['saldo_concepto'] ?? ''),
+            'descuento' => (float)validar_importe($_POST['descuento'] ?? '', 'El descuento', $errores),
+            'descuento_concepto' => limpiar_texto($_POST['descuento_concepto'] ?? ''),
+        ];
+        exigir_concepto($importes['extras'], $importes['extras_concepto'], 'los ingresos extra', $errores);
+        exigir_concepto($importes['descuento'], $importes['descuento_concepto'], 'el descuento', $errores);
+        $empleadoId = (int)($_POST['fichaje_empleado'] ?? 0);
+        $lunes = is_string($_POST['fichaje_lunes'] ?? null) ? $_POST['fichaje_lunes'] : '';
+
+        if (!$errores) {
+            try {
+                if ($editaFichaje) {
+                    $cierreId = (int)$cierre_edit['id'];
+                    asis_editar_liquidacion($pdo, $cierreId, (int)($_POST['version'] ?? -1), $importes, (int)$_SESSION['user_id']);
+                    flash_set('Importes actualizados.');
+                } else {
+                    $huella = is_string($_POST['huella'] ?? null) ? $_POST['huella'] : '';
+                    $cierreId = asis_liquidar($pdo, $empleadoId, $lunes, $importes, $huella, (int)$_SESSION['user_id']);
+                    flash_set('Liquidado. Sus horarios de la semana quedaron cerrados.');
+                }
+                header('Location: liquidar_horas.php?id=' . $cierreId);
+                exit;
+            } catch (PDOException $e) {
+                error_log('[cierres] cargar_horas.php: ' . $e->getMessage());
+                $errores[] = 'No se pudo guardar la liquidación. No se aplicaron cambios.';
+            } catch (InvalidArgumentException | RuntimeException $e) {
+                $errores[] = $e->getMessage();
+            }
+        }
+        $aviso = ['m' => implode(' ', $errores), 't' => 'error'];
+        $valoresEnviados = [];
+        foreach (['valor_hora', 'saldo_favor', 'saldo_concepto', 'descuento', 'descuento_concepto'] as $campo) {
+            $valoresEnviados[$campo] = is_string($_POST[$campo] ?? null) ? $_POST[$campo] : '';
+        }
+        // Se vuelve a mostrar el formulario de fichaje de ese empleado (ver más abajo)
+        if (!$editaFichaje) {
+            $_GET['fichaje'] = (string)$empleadoId;
+            $_GET['lunes'] = $lunes;
+        }
+    } else {
     $errores = [];
     $empleado = buscar_empleado($pdo, (string)($_POST['zona'] ?? ''));
     if (!$empleado) $errores[] = 'Elegí un empleado activo.';
@@ -104,6 +178,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($versionPost === false || $versionPost === null || (int)$existente['version'] !== $versionPost) {
                     throw new RuntimeException('La liquidación cambió desde que abriste el formulario. Actualizá y revisá los datos antes de guardar.');
                 }
+                if (($existente['origen'] ?? 'manual') === 'fichaje') {
+                    throw new RuntimeException('Esa liquidación salió de los fichajes: no se editan sus horarios a mano.');
+                }
                 if ((int)$existente['empleado_id'] !== (int)$empleado['id']) {
                     throw new RuntimeException('No se puede cambiar el empleado de una liquidación existente.');
                 }
@@ -120,6 +197,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     header('Location: cargar_horas.php?id=' . (int)$existente['id']);
                     exit;
                 }
+            }
+
+            if (!$manualPermitida && $semanaOriginal !== $lunes && asis_ficho_en_semana($pdo, (int)$empleado['id'], (string)$lunes)) {
+                throw new RuntimeException($empleado['nombre'] . ' fichó en la tablet esa semana: se liquida con sus fichajes, desde Asistencia → Fichajes.');
             }
 
             $antes = $existente ? snapshot_cierre($pdo, (int)$existente['id'], true) : null;
@@ -178,6 +259,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $aviso = ['m' => implode(' ', $errores), 't' => 'error'];
     }
+    }   // fin de la carga a mano
+}
+
+// ── Modo fichaje: los horarios salen de las marcas (o de lo ya liquidado) y no se escriben a mano ──
+if ($editando && ($cierre_edit['origen'] ?? 'manual') === 'fichaje') {
+    $fichaje = [
+        'empleado' => ['id' => (int)$cierre_edit['empleado_id'], 'nombre' => (string)$cierre_edit['zona'], 'valor_hora' => (float)$cierre_edit['valor_hora']],
+        'lunes' => (string)$cierre_edit['fecha_inicio'], 'semana' => null, 'huella' => '',
+    ];
+} elseif (!$editando && isset($_GET['fichaje'])) {
+    $lunesPedido = is_string($_GET['lunes'] ?? null) && fecha_valida($_GET['lunes']) ? semana_lunes($_GET['lunes']) : '';
+    $volver = 'fichajes.php' . ($lunesPedido !== '' ? '?lunes=' . rawurlencode($lunesPedido) : '');
+    if (!$puedeLiquidarFichajes) {
+        flash_set('Solo el administrador liquida desde los fichajes.', 'error');
+        header('Location: cargar_horas.php');
+        exit;
+    }
+    $empleadoPedido = (int)$_GET['fichaje'];
+    $ya = $lunesPedido !== '' ? asis_liquidacion_por_fichaje($pdo, $empleadoPedido, $lunesPedido) : null;
+    if ($ya !== null) {
+        flash_set('Esa semana ya está liquidada.', 'info');
+        header('Location: liquidar_horas.php?id=' . (int)$ya['id']);
+        exit;
+    }
+    try {
+        $datos = asis_preparar_liquidacion($pdo, $empleadoPedido, $lunesPedido);
+    } catch (InvalidArgumentException | RuntimeException $e) {
+        flash_set($aviso['m'] ?? $e->getMessage(), 'error');
+        header('Location: ' . $volver . ($empleadoPedido > 0 ? '#emp-' . $empleadoPedido : ''));
+        exit;
+    }
+    $fichaje = $datos + ['lunes' => $lunesPedido];
+    foreach ($datos['detalles'] as $dia => $turno) {
+        $horas_edit[$dia] = ['hora_entrada' => $turno['entrada'], 'hora_salida' => $turno['salida']];
+    }
 }
 
 $aviso = $aviso ?? flash_get();   // error de este envío o aviso pendiente de otra pantalla
@@ -193,6 +309,41 @@ foreach ($empleados as $emp) {
         break;
     }
 }
+$lunes_form = $editando ? $cierre_edit['fecha_inicio'] : date('Y-m-d', strtotime('monday this week'));
+$valor_hora_campo = $editando && $cierre_edit['valor_hora'] > 0 ? $cierre_edit['valor_hora'] : $valor_hora_sugerido;
+$saldo_campo = $editando && $cierre_edit['saldo_favor'] > 0 ? $cierre_edit['saldo_favor'] : '';
+$saldo_concepto_campo = $editando ? $cierre_edit['saldo_concepto'] : '';
+$descuento_campo = $editando && $cierre_edit['descuento_creditos'] > 0 ? $cierre_edit['descuento_creditos'] : '';
+$descuento_concepto_campo = $editando ? $cierre_edit['descuento_creditos_concepto'] : '';
+
+$titulo = $editando ? 'Editar liquidación de jornales' : 'Nueva liquidación de jornales';
+$avisoSabado = false;
+if ($fichaje !== null) {
+    // El empleado y la semana son fijos: se muestra solo su ficha
+    $emp_sel = $fichaje['empleado']['nombre'];
+    $empleados = [['nombre' => $emp_sel, 'valor_hora' => $fichaje['empleado']['valor_hora']]];
+    $lunes_form = $fichaje['lunes'];
+    if (!$editando) {
+        $titulo = 'Liquidar desde los fichajes';
+        $valor_hora_campo = $fichaje['empleado']['valor_hora'] ?? '';
+        $hoy = date('Y-m-d');
+        $avisoSabado = $hoy === asis_liquidable_desde($lunes_form) && $fichaje['semana']['dias'][$hoy]['estado'] === 'sin_marcas';
+    } else {
+        $titulo = 'Importes de la liquidación';
+    }
+}
+if ($valoresEnviados !== null) {
+    $valor_hora_campo = $valoresEnviados['valor_hora'];
+    $saldo_campo = $valoresEnviados['saldo_favor'];
+    $saldo_concepto_campo = $valoresEnviados['saldo_concepto'];
+    $descuento_campo = $valoresEnviados['descuento'];
+    $descuento_concepto_campo = $valoresEnviados['descuento_concepto'];
+}
+
+// Aviso al cargar a mano: quién fichó en las últimas semanas
+$fichajesRecientes = $conAsistencia && !$editando && $fichaje === null
+    ? asis_fichajes_recientes($pdo, sumar_dias(semana_lunes(date('Y-m-d')), -7 * 12))
+    : null;
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -218,20 +369,31 @@ foreach ($empleados as $emp) {
             <div class="imp-dash-head">
                 <div class="imp-page-head">
                     <span class="imp-kicker sage">Jornales</span>
-                    <h1><?= $editando ? 'Editar liquidación de jornales' : 'Nueva liquidación de jornales' ?></h1>
-                    <p>Cargá entrada y salida de cada día; las horas y el total se calculan solos.</p>
+                    <h1><?= e($titulo) ?></h1>
+                    <?php if ($fichaje === null): ?>
+                        <p>Cargá entrada y salida de cada día; las horas y el total se calculan solos.</p>
+                    <?php else: ?>
+                        <p>Los horarios salen de la tablet. Poné el valor hora y, si hace falta, los ajustes.</p>
+                    <?php endif; ?>
                 </div>
                 <?php if($editando): ?>
                     <a href="historial_horas.php" class="btn btn-secondary imp-btn-today">&larr; Volver al historial</a>
+                <?php elseif ($fichaje !== null): ?>
+                    <a href="fichajes.php?lunes=<?= e($lunes_form) ?>#emp-<?= (int)$fichaje['empleado']['id'] ?>" class="btn btn-secondary imp-btn-today">&larr; Volver a Fichajes</a>
                 <?php endif; ?>
             </div>
 
-            <form method="POST" class="imp-layout">
+            <form method="POST" class="imp-layout<?= $fichaje !== null ? ' imp-fichaje' : '' ?>"<?php if ($fichajesRecientes !== null): ?>
+                  data-fichajes="<?= e((string)json_encode((object)$fichajesRecientes)) ?>" data-manual="<?= $manualPermitida ? '1' : '0' ?>" data-liquida="<?= $puedeLiquidarFichajes ? '1' : '0' ?>"<?php endif; ?>>
                 <?= csrf_field() ?>
                 <?= form_token() ?>
                 <?php if($editando): ?>
                     <input type="hidden" name="cierre_id" value="<?= $cierre_edit['id'] ?>">
                     <input type="hidden" name="version" value="<?= (int)$cierre_edit['version'] ?>">
+                <?php elseif ($fichaje !== null): ?>
+                    <input type="hidden" name="fichaje_empleado" value="<?= (int)$fichaje['empleado']['id'] ?>">
+                    <input type="hidden" name="fichaje_lunes" value="<?= e($lunes_form) ?>">
+                    <input type="hidden" name="huella" value="<?= e($fichaje['huella']) ?>">
                 <?php endif; ?>
 
                 <div class="imp-col">
@@ -245,7 +407,7 @@ foreach ($empleados as $emp) {
                                     $empNombre = $emp['nombre'];
                                 ?>
                                     <label class="imp-chip avatar">
-                                        <input type="radio" name="zona" value="<?= e($empNombre) ?>" data-valor-hora="<?= e($emp['valor_hora'] ?? '') ?>" required <?= $emp_sel === $empNombre ? 'checked' : '' ?>>
+                                        <input type="radio" name="zona" value="<?= e($empNombre) ?>" data-valor-hora="<?= e($emp['valor_hora'] ?? '') ?>" data-emp-id="<?= (int)($emp['id'] ?? 0) ?>" required <?= $emp_sel === $empNombre ? 'checked' : '' ?>>
                                         <span><i class="ini"><?= e(mb_substr($empNombre, 0, 1)) ?></i><?= e($empNombre) ?></span>
                                     </label>
                                 <?php endforeach; ?>
@@ -255,31 +417,54 @@ foreach ($empleados as $emp) {
                         <div class="imp-row">
                             <div class="field" style="flex:0 1 220px;">
                                 <label for="fecha_inicio">Inicio de semana (lunes)</label>
-                                <input type="date" id="fecha_inicio" name="fecha_inicio" required class="input on-light"
-                                       value="<?= $editando ? e($cierre_edit['fecha_inicio']) : date('Y-m-d', strtotime('monday this week')) ?>">
+                                <input type="date" id="fecha_inicio" name="fecha_inicio" required class="input on-light"<?= $fichaje !== null ? ' readonly' : '' ?>
+                                       value="<?= e($lunes_form) ?>">
                             </div>
                             <div class="field" style="flex:0 1 200px;">
                                 <label for="valor_hora" class="imp-label-strong">Valor hora</label>
                                 <div class="imp-money sage"><i>$</i>
                                     <input type="number" id="valor_hora" name="valor_hora" step="0.01" inputmode="decimal"
                                            class="input calculable" placeholder="0.00"
-                                           <?= $editando ? 'data-editado="1"' : '' ?>
-                                           value="<?= $editando && $cierre_edit['valor_hora'] > 0
-                                               ? e($cierre_edit['valor_hora'])
-                                               : e($valor_hora_sugerido) ?>">
+                                           <?= $editando || $fichaje !== null ? 'data-editado="1"' : '' ?>
+                                           value="<?= e($valor_hora_campo) ?>">
                                 </div>
                             </div>
-                            <button type="button" class="btn btn-secondary imp-btn-today" style="margin-left:auto;" id="btn-repetir-lunes">
-                                <i data-lucide="copy" style="width:16px; height:16px;"></i> Repetir horario del lunes
-                            </button>
+                            <?php if ($fichaje === null): ?>
+                                <button type="button" class="btn btn-secondary imp-btn-today" style="margin-left:auto;" id="btn-repetir-lunes">
+                                    <i data-lucide="copy" style="width:16px; height:16px;"></i> Repetir horario del lunes
+                                </button>
+                            <?php endif; ?>
                         </div>
+
+                        <?php if ($fichajesRecientes !== null): ?>
+                            <p class="imp-nota alerta" id="aviso-fichaje" role="status" hidden>
+                                <span id="aviso-fichaje-texto"></span>
+                                <a id="aviso-fichaje-enlace" href="fichajes.php" hidden>Liquidar con sus fichajes</a>
+                            </p>
+                        <?php endif; ?>
+                        <?php if ($fichaje !== null && $editando): ?>
+                            <p class="imp-nota" role="status">Estos horarios salieron de los fichajes y no se cambian acá. Para corregirlos hay que anular la liquidación, arreglar las marcas y volver a liquidar.</p>
+                        <?php elseif ($avisoSabado): ?>
+                            <p class="imp-nota alerta" role="status">Hoy es sábado y no hay marcas de hoy. Si todavía va a trabajar, liquidá después.</p>
+                        <?php endif; ?>
                     </section>
 
                     <!-- 2. Grilla de días -->
                     <div class="imp-hgrid">
                         <?php foreach($dias as $i => $dia):
-                            $valEntrada = ($editando && isset($horas_edit[$dia])) ? substr($horas_edit[$dia]['hora_entrada'] ?? '', 0, 5) : '';
-                            $valSalida  = ($editando && isset($horas_edit[$dia])) ? substr($horas_edit[$dia]['hora_salida']  ?? '', 0, 5) : '';
+                            $valEntrada = isset($horas_edit[$dia]) ? substr($horas_edit[$dia]['hora_entrada'] ?? '', 0, 5) : '';
+                            $valSalida  = isset($horas_edit[$dia]) ? substr($horas_edit[$dia]['hora_salida']  ?? '', 0, 5) : '';
+                            // En modo fichaje, lo que hay que mirar antes de pagar ese día
+                            $notas = [];
+                            $jornada = $fichaje !== null && $fichaje['semana'] !== null ? ($fichaje['semana']['dias'][fecha_de_dia($lunes_form, $dia)] ?? null) : null;
+                            if ($jornada !== null && $jornada['estado'] === 'completa') {
+                                if ($jornada['tolerancia']) {
+                                    $notas[] = 'Fichó ' . $jornada['entrada_real'] . ' (dentro de la tolerancia)';
+                                }
+                                foreach ($jornada['avisos'] as $codigo) {
+                                    $notas[] = $codigo === 'tardanza' ? 'Llegó ' . asis_duracion($jornada['tardanza']) . ' tarde' : asis_texto_aviso($codigo);
+                                }
+                            }
                         ?>
                         <div class="imp-hcard">
                             <div class="imp-hcard-head">
@@ -295,17 +480,22 @@ foreach ($empleados as $emp) {
                             <div class="imp-time-grid">
                                 <div class="field">
                                     <label>Entrada</label>
-                                    <input type="time" name="horas[<?= $dia ?>][entrada]" class="input" value="<?= e($valEntrada) ?>">
+                                    <input type="time" name="horas[<?= $dia ?>][entrada]" class="input" value="<?= e($valEntrada) ?>"<?= $fichaje !== null ? ' readonly' : '' ?>>
                                 </div>
                                 <div class="field">
                                     <label>Salida</label>
-                                    <input type="time" name="horas[<?= $dia ?>][salida]" class="input" value="<?= e($valSalida) ?>">
+                                    <input type="time" name="horas[<?= $dia ?>][salida]" class="input" value="<?= e($valSalida) ?>"<?= $fichaje !== null ? ' readonly' : '' ?>>
                                 </div>
-                                <label style="grid-column:1/-1;">
-                                    <input type="checkbox" name="horas[<?= $dia ?>][cruza_medianoche]" value="1"
-                                           <?= $editando && !empty($horas_edit[$dia]['cruza_medianoche']) ? 'checked' : '' ?>>
-                                    Cruza medianoche
-                                </label>
+                                <?php if ($fichaje === null): ?>
+                                    <label style="grid-column:1/-1;">
+                                        <input type="checkbox" name="horas[<?= $dia ?>][cruza_medianoche]" value="1"
+                                               <?= $editando && !empty($horas_edit[$dia]['cruza_medianoche']) ? 'checked' : '' ?>>
+                                        Cruza medianoche
+                                    </label>
+                                <?php endif; ?>
+                                <?php foreach ($notas as $nota): ?>
+                                    <small class="imp-nota-dia"><?= e($nota) ?></small>
+                                <?php endforeach; ?>
                             </div>
                             <div class="imp-shift">
                                 <div class="imp-shift-track"><div class="imp-shift-fill" id="barra_<?= $dia ?>"></div></div>
@@ -325,12 +515,12 @@ foreach ($empleados as $emp) {
                             <div class="field">
                                 <label>Monto</label>
                                 <input type="number" id="saldo_favor" name="saldo_favor" step="0.01" placeholder="0.00" class="input on-light"
-                                       value="<?= $editando && $cierre_edit['saldo_favor'] > 0 ? e($cierre_edit['saldo_favor']) : '' ?>">
+                                       value="<?= e($saldo_campo) ?>">
                             </div>
                             <div class="field">
                                 <label>Concepto</label>
                                 <input type="text" name="saldo_concepto" placeholder="Concepto" class="input on-light"
-                                       value="<?= $editando ? e($cierre_edit['saldo_concepto']) : '' ?>">
+                                       value="<?= e($saldo_concepto_campo) ?>">
                             </div>
                         </div>
                         <div class="imp-adjust minus">
@@ -338,12 +528,12 @@ foreach ($empleados as $emp) {
                             <div class="field">
                                 <label>Monto</label>
                                 <input type="number" id="descuento" name="descuento" step="0.01" placeholder="0.00" class="input on-light"
-                                       value="<?= $editando && $cierre_edit['descuento_creditos'] > 0 ? e($cierre_edit['descuento_creditos']) : '' ?>">
+                                       value="<?= e($descuento_campo) ?>">
                             </div>
                             <div class="field">
                                 <label>Concepto</label>
                                 <input type="text" name="descuento_concepto" placeholder="Concepto" class="input on-light"
-                                       value="<?= $editando ? e($cierre_edit['descuento_creditos_concepto']) : '' ?>">
+                                       value="<?= e($descuento_concepto_campo) ?>">
                             </div>
                         </div>
                     </div>
@@ -365,7 +555,7 @@ foreach ($empleados as $emp) {
                     </div>
                     <button type="submit" class="btn btn-primary">
                         <i data-lucide="save" style="width:18px; height:18px;"></i>
-                        <?= $editando ? 'Actualizar y ver liquidación' : 'Guardar y ver liquidación' ?>
+                        <?= $editando ? 'Actualizar y ver liquidación' : ($fichaje !== null ? 'Liquidar y ver recibo' : 'Guardar y ver liquidación') ?>
                     </button>
                 </aside>
             </form>

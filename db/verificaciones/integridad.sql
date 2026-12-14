@@ -6,7 +6,7 @@
 --
 -- Cómo leerlo: la columna `problemas` tiene que dar 0 en todas las filas de "CONTROL".
 -- Si alguna da más de 0, ese dato ya estaba mal en la base de origen: el respaldo no lo causó.
--- Requiere el esquema 007 (SELECT MAX(version) FROM schema_migraciones).
+-- Requiere el esquema 008 (SELECT MAX(version) FROM schema_migraciones).
 
 -- ─── CONTROL: cada fila debe dar 0 ───────────────────────────────────────────
 SELECT 'Cierres vigentes cuyo inicio no es lunes' AS control, COUNT(*) AS problemas
@@ -40,7 +40,23 @@ UNION ALL
 SELECT 'Usuarios repetidos', COUNT(*) FROM (SELECT 1 FROM usuarios GROUP BY username HAVING COUNT(*) > 1) u
 UNION ALL
 SELECT 'Usuarios con un rol que no existe', COUNT(*)
-  FROM usuarios WHERE rol NOT IN ('admin', 'supervisor', 'consulta');
+  FROM usuarios WHERE rol NOT IN ('admin', 'supervisor', 'consulta')
+UNION ALL
+SELECT 'Marcas de asistencia sin su empleado', COUNT(*)
+  FROM asis_marcas m LEFT JOIN empleados e ON e.id = m.empleado_id WHERE e.id IS NULL
+UNION ALL
+SELECT 'Marcas de asistencia vigentes en domingo (no se ficha ni se liquida)', COUNT(*)
+  FROM asis_marcas WHERE anulada = 0 AND WEEKDAY(momento) = 6
+UNION ALL
+SELECT 'Liquidaciones por fichaje que no son jornales o no dicen cuándo se liquidaron', COUNT(*)
+  FROM cierres_semanales WHERE origen = 'fichaje' AND (tipo <> 'jornal' OR liquidado_en IS NULL)
+UNION ALL
+SELECT 'Liquidaciones por fichaje con un día sin entrada o sin salida', COUNT(*)
+  FROM cierres_semanales c JOIN detalles_diarios d ON d.cierre_id = c.id
+ WHERE c.origen = 'fichaje' AND c.vigente = 1 AND (d.hora_entrada IS NULL OR d.hora_salida IS NULL)
+UNION ALL
+SELECT 'Empleados con el mismo PIN', COUNT(*)
+  FROM (SELECT 1 FROM empleados WHERE pin_hash IS NOT NULL GROUP BY pin_hash HAVING COUNT(*) > 1) p;
 
 -- ─── PARA REVISAR: no son errores, sirven para comparar con la base de origen ─
 SELECT 'Última migración aplicada' AS dato, MAX(version) AS valor FROM schema_migraciones
@@ -50,6 +66,8 @@ UNION ALL SELECT 'Cierres anulados',   COUNT(*) FROM cierres_semanales WHERE vig
 UNION ALL SELECT 'Días cargados',      COUNT(*) FROM detalles_diarios
 UNION ALL SELECT 'Rendiciones',        COUNT(*) FROM rendiciones
 UNION ALL SELECT 'Registros de auditoría', COUNT(*) FROM auditoria
+UNION ALL SELECT 'Marcas de asistencia vigentes', COUNT(*) FROM asis_marcas WHERE anulada = 0
+UNION ALL SELECT 'Tablets de asistencia activas', COUNT(*) FROM asis_dispositivos WHERE activo = 1
 UNION ALL SELECT 'Usuarios',           COUNT(*) FROM usuarios
 UNION ALL SELECT 'Usuarios con contraseña en formato antiguo (no pueden ingresar hasta que se les resetee)', COUNT(*) FROM usuarios WHERE password NOT LIKE '$%'
 UNION ALL SELECT 'Total cobrado (efectivo + transferencias) de cobranzas vigentes', ROUND(SUM(d.efectivo + d.transferencia), 2)

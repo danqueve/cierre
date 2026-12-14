@@ -34,6 +34,8 @@ const PERMISOS = [
     'auditoria.ver'         => ['admin'],                             // registro de cambios
     'datos.revisar'         => ['admin'],                             // revisión y consolidación de datos
     'sistema.avisos'        => ['admin'],                             // avisos técnicos (por ejemplo, base de datos desactualizada)
+    'asistencia.ver'        => ['admin', 'supervisor'],               // quién fichó hoy y las marcas de cada semana
+    'asistencia.gestionar'  => ['admin'],                             // corregir marcas, horario y tablets
 ];
 
 /**
@@ -61,6 +63,9 @@ const PERMISO_PAGINA = [
     'crear_usuario.php'         => 'usuarios.gestionar',
     'registro_cambios.php'      => 'auditoria.ver',
     'revision_datos.php'        => 'datos.revisar',
+    'asistencia.php'            => 'asistencia.ver',
+    'fichajes.php'              => 'asistencia.ver',
+    'asistencia_ajustes.php'    => 'asistencia.gestionar',
 ];
 
 /** Pantallas abiertas a cualquier usuario (el ingreso, la salida y el cambio de la propia contraseña). */
