@@ -145,9 +145,9 @@ declarar cada pantalla nueva en `PERMISO_PAGINA`.
 
 ## Fases
 
-### Fase 1 · Base y cálculo (sin pantallas) — HECHA (2026-12-14, sin commitear)
+### Fase 1 · Base y cálculo (sin pantallas) — HECHA (2026-12-14)
 - Migración `008_asistencia.sql` y su reversa. Ensayada en MySQL 8.4 y MariaDB 11.4: aplicar, controlar, revertir
-  (el esquema queda idéntico) y volver a aplicar. Falta el ensayo con una copia utf8mb3 (no hay MySQL 8.0 local).
+  (el esquema queda idéntico) y volver a aplicar. En la Fase 5 se repitió sobre copias utf8mb3; falta MySQL 8.0 (no hay uno local).
 - `includes/conexion.php` separado de `includes/db.php` (`conexion_abrir()`), con el mismo orden de siempre: primero la
   sesión, después la conexión. Probado el camino de fallo (aviso genérico, sin datos internos).
 - `includes/asistencia.php` (puro) e `includes/asistencia_bd.php` (base): jornada, semana, paso a `detalles_diarios`,
@@ -175,7 +175,7 @@ Decisiones de detalle que se tomaron al implementar (no cambian lo acordado):
 - Las pruebas de base aceptan `CIERRES_TEST_DB` y `CIERRES_TEST_PORT` para correr contra una copia descartable sin
   tocar la base del `.env` (la base local tiene tablas MyISAM y sin la 005, y ahí esas pruebas se saltean solas).
 
-### Fase 2 · API y tablet — HECHA (2026-12-14, sin commitear)
+### Fase 2 · API y tablet — HECHA (2026-12-14)
 - `api/estado.php` y `api/fichar.php` (con `api/_inicio.php`, `api/.htaccess` que bloquea los archivos que empiezan
   con `_`) sobre `includes/conexion.php`: no abren sesión, solo se autentican con el token de la tablet.
 - `includes/asistencia_kiosco.php`: alta, autenticación y baja de tablets, estado que baja la tablet y recepción de
@@ -227,13 +227,13 @@ la cola sincronice sola con su demora, marca rechazada con aviso, domingo, freno
 CSP real del `.htaccess` y sin violaciones.
 
 **No se pudo probar** (queda para la Fase 5, con la tablet real):
-- El **service worker** en un navegador: el panel integrado de la app no puede registrar ninguno (ni uno vacío). Su
-  lógica sí se simuló (instalar, red primero, copia sin internet, API sin caché, borrar versiones viejas) y pasó.
-- Las reglas de `.htaccess` de `api/` bajo Apache (`php -S` no las aplica).
+- El **service worker** en un navegador: el panel integrado de la app no puede registrar ninguno (ni uno vacío). Se
+  probó en la Fase 5 con Chrome sin ventana y apareció un fallo, ya corregido (ver la Fase 5).
+- Una petición con la clave de una tablet bajo Apache (en la Fase 5 se comprobaron las respuestas sin clave).
 - Una tablet o un celular reales y por https.
 - Antes de usar la API hay que agregar `ASIS_PIN_SALT` al `.env` de cada entorno; sin eso `estado.php` responde 500.
 
-### Fase 3 · Pantallas dentro de Cierres — HECHA (2026-12-14, sin commitear)
+### Fase 3 · Pantallas dentro de Cierres — HECHA (2026-12-14)
 - `asistencia.php` (Hoy): quién está trabajando, quién salió, quién no fichó, tardanzas y aviso si la tablet lleva más
   de 5 minutos sin conectarse. No se refresca sola (mantendría la sesión abierta para siempre): tiene "Actualizar".
 - `fichajes.php`: resumen de la semana y, por empleado, cada día con sus marcas reales, las horas que se liquidan y los
@@ -253,7 +253,7 @@ CSP real del `.htaccess` y sin violaciones.
   activarla, fichar con ese PIN, verlo en Hoy, agregar y anular marcas, cambiar el horario, dar de baja la tablet,
   permisos del supervisor, vista de celular y la CSP real sin errores.
 
-### Fase 4 · Liquidación desde fichajes — HECHA (2026-12-14, sin commitear)
+### Fase 4 · Liquidación desde fichajes — HECHA (2026-12-14)
 - Botón **Liquidar** en `fichajes.php` (solo admin, desde el sábado, sin días por corregir). Abre `cargar_horas.php` con
   los horarios de solo lectura y los avisos de cada día; se ponen valor hora, extras y descuentos, y va al recibo.
 - El servidor **vuelve a calcular las horas desde las marcas** (no confía en el formulario) y rechaza la liquidación si
@@ -274,12 +274,18 @@ CSP real del `.htaccess` y sin violaciones.
   liquidada, CSV, aviso y bloqueo de la carga a mano, cierre de semana, restaurar, permisos del supervisor, vista de
   celular y consola sin errores con la CSP real.
 
-### Fase 5 · Piloto y despliegue
+### Fase 5 · Piloto y despliegue — EN CURSO
+Hecho (2026-12-14): la guía de despliegue y las notas de seguridad, con el despliegue ensayado en copias. Falta lo que
+necesita el sitio real: aplicar la 008, la tablet, los PIN y las dos semanas en paralelo.
+
+Corrección de la Fase 2 encontrada al ensayar: la tablet no guardaba el CSS ni el JavaScript hasta la segunda carga, así
+que recién activada no arrancaba sin internet. Ahora `kiosco/sw.js` los guarda al instalarse.
+
 - **Dos semanas en paralelo**: se ficha en la tablet y se sigue cargando a mano; se comparan horas por empleado antes de
   dejar la carga manual. Mientras dure, la liquidación de cada semana se hace a mano (una sola por empleado).
 - Al terminar la prueba: destildar "Permitir cargar a mano" en Asistencia → Ajustes.
-- `docs/DESPLIEGUE.md`: respaldo, 008, código, crear la tablet, cargar los PIN, horario en Ajustes.
-- `docs/SEGURIDAD.md`: token de la tablet y PIN.
+- `docs/DESPLIEGUE.md`, sección *Agregar la asistencia*: respaldo, 008, sal, código, horario, PIN, tablet y vuelta atrás.
+- `docs/SEGURIDAD.md`, sección *Asistencia*: clave de la tablet, PIN y sus límites.
 - Tablet: Fully Kiosk Browser o "Agregar a pantalla principal" + fijación de pantalla, siempre enchufada.
 
 ## Riesgos aceptados

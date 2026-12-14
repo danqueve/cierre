@@ -1,6 +1,6 @@
 # Respaldos y prueba de restauración
 
-Todo lo que importa del sistema (cobranzas, jornales, rendiciones, auditoría y usuarios) vive en **una sola base de datos**. Si se pierde o se daña, no hay forma de reconstruirla desde el código. Un respaldo que nunca se probó restaurando es una suposición, no un respaldo: por eso esta guía incluye una **prueba de restauración trimestral**.
+Todo lo que importa del sistema (cobranzas, jornales, fichajes, rendiciones, auditoría y usuarios) vive en **una sola base de datos**. Si se pierde o se daña, no hay forma de reconstruirla desde el código. Un respaldo que nunca se probó restaurando es una suposición, no un respaldo: por eso esta guía incluye una **prueba de restauración trimestral**.
 
 ## Reglas
 
@@ -9,8 +9,8 @@ Todo lo que importa del sistema (cobranzas, jornales, rendiciones, auditoría y 
 | Frecuencia | Un respaldo por día. Además, uno manual **antes de cada migración** y **antes de cerrar una semana** si se hicieron correcciones grandes. |
 | Retención | Los últimos 14 respaldos diarios en el servidor (el script lo hace solo) y, fuera del servidor, uno por mes durante un año como mínimo. |
 | Dónde | **Fuera de la carpeta web** y, al menos una copia, **fuera del servidor** (otra computadora, disco externo o almacenamiento en la nube). Un respaldo que está en el mismo lugar que la base se pierde junto con ella. |
-| Quién puede verlos | Solo administradores. Contienen importes, nombres y los hashes de las contraseñas. La carpeta se crea con permiso solo del dueño (`0700`) y los archivos con `0600`. |
-| Qué no incluyen | Los archivos del sitio y el `.env` (que tiene la contraseña de la base). El sitio se vuelve a subir desde git; el `.env` se guarda aparte, en un lugar seguro. |
+| Quién puede verlos | Solo administradores. Contienen importes, nombres y los hashes de las contraseñas y de los PIN. La carpeta se crea con permiso solo del dueño (`0700`) y los archivos con `0600`. |
+| Qué no incluyen | Los archivos del sitio y el `.env` (que tiene la contraseña de la base y la sal de los PIN: sin esa sal, los PIN restaurados no sirven). El sitio se vuelve a subir desde git; el `.env` se guarda aparte, en un lugar seguro. |
 
 ## Opciones según el hosting
 
@@ -60,7 +60,7 @@ La prueba **nunca se hace sobre la base en uso**: se restaura en una base nueva 
    php scripts/respaldar_base.php --verificar=/ruta/cierres_AAAAMMDD_HHMMSS.sql.gz --base=cierres_prueba_restauracion
    ```
    Tiene que terminar con *"la restauración coincide con el respaldo"*.
-5. Corré `db/verificaciones/integridad.sql` sobre la base restaurada. Las 11 filas de **CONTROL** tienen que dar `0`. En **PARA REVISAR**, comparalas con las de la base de origen (versión del esquema, cantidad de cobranzas, jornales y usuarios, total cobrado): tienen que ser iguales.
+5. Corré `db/verificaciones/integridad.sql` sobre la base restaurada. Todas las filas de **CONTROL** tienen que dar `0` (el archivo necesita la migración 008; para un respaldo anterior, usá la versión del archivo de esa fecha). En **PARA REVISAR**, comparalas con las de la base de origen (versión del esquema, cantidad de cobranzas, jornales y usuarios, total cobrado): tienen que ser iguales.
 6. Opcional, pero es la prueba real: en una copia local del sitio, apuntá el `.env` a la base restaurada, ingresá y abrí el historial de un mes y una liquidación.
 7. Borrá la base de prueba y el archivo descargado.
 8. Anotá en un lugar propio la fecha, qué respaldo usaste y el resultado. Si algo no coincidió, **no sigas con la rutina como si nada**: averiguá por qué antes de la próxima semana.

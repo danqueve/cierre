@@ -21,5 +21,6 @@ se desactivan en vez de romper el sistema.
 
 `verificaciones/integridad.sql` solo lee. Se corre después de restaurar un respaldo (prueba de restauración, ver
 `docs/RESPALDOS.md`) y antes y después de subir migraciones: todas las filas de CONTROL tienen que dar 0.
+Necesita la 008 aplicada: sobre una base sin ella da error.
 
 Esta carpeta no hace falta subirla al hosting.
