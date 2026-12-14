@@ -106,6 +106,13 @@ $flash = flash_get();
                 <?php if (puede('semanas.gestionar')): ?><a href="semanas.php?lunes=<?= e($lunes) ?>">Ver el cierre</a>.<?php endif; ?></p>
         <?php endif; ?>
 
+        <?php if (array_sum(array_column($resumen, 'demoradas')) > 0): ?>
+            <p class="imp-nota" role="status">
+                Hay marcas <strong>con demora</strong>: llegaron al sistema más de <?= intdiv(ASIS_DEMORA_AVISO_SEG, 60) ?> minutos después de la hora que registran.
+                Suele ser que la tablet estuvo sin internet; si no fue así, revisá que no le hayan cambiado la hora.
+            </p>
+        <?php endif; ?>
+
         <?php if (!$resumen): ?>
             <section class="imp-section">
                 <p class="imp-empty">No hay empleados con PIN ni marcas en esta semana.
@@ -200,7 +207,13 @@ $flash = flash_get();
                                                 <small>anulada: <?= e($m['motivo_anulacion']) ?></small>
                                             <?php else: ?>
                                                 <?php if ($m['origen'] === 'manual'): ?><small>a mano: <?= e($m['motivo']) ?></small><?php endif; ?>
-                                                <?php if (in_array($m['id'], $emp['llegaron_tarde'], true)): ?><small class="imp-tarde">llegó después de liquidar</small><?php endif; ?>
+                                                <?php
+                                                $aviso = asis_texto_demora($m['demora_seg']);
+                                                if (in_array($m['id'], $emp['llegaron_tarde'], true)) {
+                                                    $aviso = $aviso === null ? 'llegó después de liquidar' : $aviso . ', después de liquidar';
+                                                }
+                                                ?>
+                                                <?php if ($aviso !== null): ?><small class="imp-tarde"><?= e($aviso) ?></small><?php endif; ?>
                                                 <?php if ($editable): ?>
                                                     <details class="imp-anular">
                                                         <summary>Anular</summary>

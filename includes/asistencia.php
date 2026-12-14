@@ -454,6 +454,22 @@ function asis_uuid_v4(): string
 
 const ASIS_TABLET_SILENCIO_SEG = 300;   // una tablet que hace más de 5 minutos que no se conecta se señala
 
+const ASIS_DEMORA_AVISO_SEG = 300;      // una marca que tarda más de 5 minutos en llegar se señala
+
+/**
+ * Aviso de una marca que tardó en llegar al sistema, o null si llegó a tiempo. La tablet envía cada toque enseguida,
+ * así que una demora quiere decir que estuvo sin internet o que le cambiaron la hora. Las marcas a mano no tienen.
+ */
+function asis_texto_demora(?int $segundos): ?string
+{
+    if ($segundos === null || $segundos <= ASIS_DEMORA_AVISO_SEG) {
+        return null;
+    }
+    $dias = intdiv($segundos, 86400);
+    $cuanto = $dias === 0 ? asis_duracion(intdiv($segundos, 60)) : $dias . ($dias === 1 ? ' día' : ' días');
+    return 'llegó con ' . $cuanto . ' de demora';
+}
+
 /**
  * En qué está hoy un empleado, según su jornada del día.
  *

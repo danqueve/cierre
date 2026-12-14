@@ -281,6 +281,9 @@ necesita el sitio real: aplicar la 008, la tablet, los PIN y las dos semanas en 
 Corrección de la Fase 2 encontrada al ensayar: la tablet no guardaba el CSS ni el JavaScript hasta la segunda carga, así
 que recién activada no arrancaba sin internet. Ahora `kiosco/sw.js` los guarda al instalarse.
 
+Agregado: *Fichajes* y su CSV señalan las marcas que tardaron más de 5 minutos en llegar (`ASIS_DEMORA_AVISO_SEG`), que
+es como se nota una tablet sin internet o con la hora atrasada a mano.
+
 - **Dos semanas en paralelo**: se ficha en la tablet y se sigue cargando a mano; se comparan horas por empleado antes de
   dejar la carga manual. Mientras dure, la liquidación de cada semana se hace a mano (una sola por empleado).
 - Al terminar la prueba: destildar "Permitir cargar a mano" en Asistencia → Ajustes.

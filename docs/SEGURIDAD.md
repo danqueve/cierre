@@ -110,7 +110,7 @@ Los toques en la tablet no van a la auditoría: cada marca queda guardada con la
 ### Límites que conviene conocer
 
 - **Quien tenga la tablet o su clave puede averiguar los PIN.** Para fichar sin internet, la tablet recibe la sal y el hash de cada PIN, y con 5 dígitos hay solo 100.000 combinaciones. Con la clave además se puede enviar una marca por cualquier empleado con PIN. El PIN no sirve para ingresar a Cierres.
-- **La hora de la marca la pone la tablet.** Se corrige con el reloj del servidor mientras hay conexión; sin conexión, quien pueda cambiar la hora del aparato puede mover la marca. Con la clave se pueden enviar marcas de hasta 31 días atrás. La base guarda cuándo llegó cada una (`recibido_en` y `demora_seg`), pero *Fichajes* solo avisa las que llegan después de liquidar. Por eso la pantalla de la tablet tiene que estar fijada.
+- **La hora de la marca la pone la tablet.** Se corrige con el reloj del servidor mientras hay conexión; sin conexión, quien pueda cambiar la hora del aparato puede mover la marca. Con la clave se pueden enviar marcas de hasta 31 días atrás. *Fichajes* señala las marcas que tardaron más de 5 minutos en llegar, así que una hora atrasada a mano queda a la vista. Una adelantada solo se ve si la marca llega más de 5 minutos después de la hora falsa. Por eso la pantalla de la tablet tiene que estar fijada.
 - **No hay foto:** nada impide fichar con el PIN de otra persona. Conviene que la tablet esté a la vista.
 - El freno después de 5 PIN equivocados es de la pantalla, no del servidor.
 - **Las marcas sin enviar viven solo en el navegador de la tablet.** Si se borran sus datos antes de que se envíen, se pierden.

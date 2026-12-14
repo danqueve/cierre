@@ -49,7 +49,7 @@ final class AsistenciaLiquidacionTest extends TestCase
         foreach ($marcasPorFecha as $fecha => $marcas) {
             foreach ($marcas as $m) {
                 [$hora, $extra] = [$m[0], $m[1] ?? []];
-                $detalle[$fecha][] = $extra + ['hora' => $hora, 'anulada' => false, 'origen' => 'kiosco', 'motivo' => null, 'motivo_anulacion' => null];
+                $detalle[$fecha][] = $extra + ['hora' => $hora, 'anulada' => false, 'origen' => 'kiosco', 'motivo' => null, 'motivo_anulacion' => null, 'demora_seg' => null];
                 if (empty($extra['anulada'])) {
                     $vigentes[$fecha][] = $fecha . ' ' . $hora . ':00';
                 }
@@ -77,6 +77,15 @@ final class AsistenciaLiquidacionTest extends TestCase
             $filas[4]
         );
         $this->assertStringContainsString(';8,50;30;', csv_documento($filas), 'las horas van como número para Excel');
+    }
+
+    public function test_el_csv_senala_las_marcas_que_llegaron_con_demora(): void
+    {
+        $emp = $this->empleado([
+            '2026-12-07' => [['08:00', ['demora_seg' => 7200]], ['12:00', ['anulada' => true, 'motivo_anulacion' => 'Error', 'demora_seg' => 7200]], ['17:00', ['demora_seg' => 20]]],
+        ]);
+
+        $this->assertSame('08:00 llegó con 2 h de demora. 12:00 anulada: Error', filas_csv_fichajes([$emp], '2026-12-07')[4][8]);
     }
 
     public function test_el_csv_de_un_liquidado_muestra_lo_que_se_pago(): void

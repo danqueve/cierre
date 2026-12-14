@@ -115,4 +115,15 @@ final class AsistenciaPantallasTest extends TestCase
         $this->assertNull(asis_empleado_para_auditoria(null));
         $this->assertSame(['id' => 3, 'nombre' => 'Zona'], asis_empleado_para_auditoria(['id' => 3, 'nombre' => 'Zona']));
     }
+
+    public function test_una_marca_que_tarda_en_llegar_se_senala(): void
+    {
+        $this->assertNull(asis_texto_demora(null), 'las marcas a mano no tienen demora');
+        $this->assertNull(asis_texto_demora(0));
+        $this->assertNull(asis_texto_demora(ASIS_DEMORA_AVISO_SEG), 'hasta 5 minutos es normal');
+        $this->assertSame('llegó con 5 min de demora', asis_texto_demora(ASIS_DEMORA_AVISO_SEG + 1));
+        $this->assertSame('llegó con 2 h 5 min de demora', asis_texto_demora(7500));
+        $this->assertSame('llegó con 1 día de demora', asis_texto_demora(86400), 'más de un día se cuenta en días');
+        $this->assertSame('llegó con 5 días de demora', asis_texto_demora(500000));
+    }
 }

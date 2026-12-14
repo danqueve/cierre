@@ -168,6 +168,10 @@ function filas_csv_fichajes(array $resumen, string $lunes): array
                 if ($m['origen'] === 'manual') {
                     $notas[] = $m['hora'] . ' a mano: ' . $m['motivo'];
                 }
+                $demora = asis_texto_demora($m['demora_seg']);
+                if ($demora !== null) {
+                    $notas[] = $m['hora'] . ' ' . $demora;
+                }
             }
             foreach ($j['avisos'] as $aviso) {
                 if ($aviso !== 'tardanza') {

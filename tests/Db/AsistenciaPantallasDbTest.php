@@ -146,6 +146,34 @@ final class AsistenciaPantallasDbTest extends TestCase
         $this->assertSame([$despues], $fila['llegaron_tarde']);
     }
 
+    public function test_la_semana_senala_las_marcas_de_la_tablet_que_llegaron_con_demora(): void
+    {
+        $this->iniciarSesion('admin');
+        $emp = $this->conPin();
+        $tablet = asis_dispositivo_crear(self::$pdo, 'Tablet de prueba', self::$usuarioId);
+        $enviar = function (string $hora, int $demora, int $n) use ($emp, $tablet): void {
+            $momento = strtotime($this->dia(0) . ' ' . $hora);
+            [$estado] = asis_recibir_marca(self::$pdo, $tablet, [
+                'uuid' => '3f2b8c1e-5a4d-4e7b-9c10-0d6a7b8e9f0' . $n, 'empleado_id' => $emp['id'],
+                'momento_ms' => $momento * 1000, 'pin_hash' => asis_pin_hash('48215', self::SAL),
+            ], (float)($momento + $demora));
+            $this->assertSame(200, $estado);
+        };
+        $enviar('08:00', 7200, 1);    // la tablet estuvo dos horas sin internet
+        $enviar('17:00', 2, 2);
+        $enviar('19:00', 3600, 3);    // llegó tarde, pero el administrador la anula: no hay nada que revisar
+        $this->marcar($emp, 1, '08:00');
+        $st = self::$pdo->prepare('SELECT id FROM asis_marcas WHERE empleado_id = ? AND momento = ?');
+        $st->execute([$emp['id'], $this->dia(0) . ' 19:00:00']);
+        asis_anular_marca(self::$pdo, (int)$st->fetchColumn(), 'Toque por error', self::$usuarioId);
+
+        $fila = $this->filaSemana($emp);
+
+        $this->assertSame(1, $fila['demoradas']);
+        $this->assertSame([7200, 2, 3600], array_column($fila['marcas'][$this->dia(0)], 'demora_seg'));
+        $this->assertNull($fila['marcas'][$this->dia(1)][0]['demora_seg'], 'una marca a mano no tiene demora');
+    }
+
     public function test_una_liquidacion_cargada_a_mano_se_muestra_pero_no_cierra_nada(): void
     {
         $this->iniciarSesion('admin');

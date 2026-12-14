@@ -90,6 +90,7 @@ Subirlo no cambia la forma de trabajar: hasta que alguien tenga PIN y fiche, los
 
 - Se ficha en la tablet y **se sigue cargando y pagando a mano**, como siempre.
 - Cada día, mirar *Asistencia → Hoy*: quién no fichó y si la tablet perdió conexión.
+- En *Fichajes*, las marcas *con demora* tardaron más de 5 minutos en llegar: confirmar que ese día faltó internet.
 - Al terminar la semana, antes de pagar, comparar las horas de *Fichajes* (o su CSV) con las que se van a cargar. Corregir en Fichajes lo que falte o sobre y anotar cada diferencia y su causa.
 - Antes de cerrar la semana, quien fichó tiene que tener su liquidación cargada o sus marcas anuladas; si no, el cierre se bloquea.
 - Cuando las dos semanas coincidan, desmarcar *Permitir cargar a mano* en Ajustes. Desde ahí se usa el botón **Liquidar** de Fichajes, a partir del sábado.

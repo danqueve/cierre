@@ -240,7 +240,7 @@ function asis_empleados_para_pantalla(PDO $pdo): array
 function asis_marcas_detalle(PDO $pdo, string $lunes): array
 {
     $st = $pdo->prepare(
-        'SELECT id, empleado_id, momento, origen, motivo, recibido_en, anulada, motivo_anulacion
+        'SELECT id, empleado_id, momento, origen, motivo, recibido_en, demora_seg, anulada, motivo_anulacion
            FROM asis_marcas WHERE momento >= ? AND momento < ? ORDER BY momento, id'
     );
     $st->execute([$lunes . ' 00:00:00', sumar_dias($lunes, 7) . ' 00:00:00']);
@@ -255,6 +255,7 @@ function asis_marcas_detalle(PDO $pdo, string $lunes): array
             'origen'           => (string)$m['origen'],
             'motivo'           => $m['motivo'],
             'recibido_en'      => (string)$m['recibido_en'],
+            'demora_seg'       => $m['demora_seg'] === null ? null : (int)$m['demora_seg'],
             'anulada'          => (int)$m['anulada'] === 1,
             'motivo_anulacion' => $m['motivo_anulacion'],
         ];
@@ -284,6 +285,7 @@ function asis_momentos_vigentes(array $detallePorFecha): array
  * liquidado: los horarios que se pagaron (ver asis_liquidado_desde_detalles()), o null si no está liquidado.
  * liquidacion_id: su liquidación por fichaje; manual_id: una liquidación cargada a mano de esa semana (no cierra nada).
  * llegaron_tarde: ids de las marcas que llegaron después de liquidar (la tablet estuvo sin internet).
+ * demoradas: cuántas marcas vigentes tardaron en llegar (ver asis_texto_demora()), esté o no liquidado.
  *
  * @return list<array<string, mixed>>
  */
@@ -329,6 +331,15 @@ function asis_resumen_semana(PDO $pdo, string $lunes, ?string $hoy = null): arra
             }
         }
 
+        $demoradas = 0;
+        foreach ($marcas as $delDia) {
+            foreach ($delDia as $m) {
+                if (!$m['anulada'] && asis_texto_demora($m['demora_seg']) !== null) {
+                    $demoradas++;
+                }
+            }
+        }
+
         $liquidado = null;
         if ($liquidacion !== null) {
             $filasDia->execute([(int)$liquidacion['id']]);
@@ -346,6 +357,7 @@ function asis_resumen_semana(PDO $pdo, string $lunes, ?string $hoy = null): arra
             'liquidacion_id' => $liquidacion !== null ? (int)$liquidacion['id'] : null,
             'manual_id'      => $aMano[$e['id']] ?? null,
             'llegaron_tarde' => $tarde,
+            'demoradas'      => $demoradas,
         ];
     }
     return $salida;
