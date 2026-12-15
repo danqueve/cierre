@@ -1,0 +1,9 @@
+# Enlace de activación de la tablet: es su clave ante la API, no se publica
+activacion.local
+# Clave de firma de la app: guardarla aparte, en un lugar seguro
+*.jks
+*.keystore
+# Lo que genera build.sh
+build/
+*.apk
+*.idsig

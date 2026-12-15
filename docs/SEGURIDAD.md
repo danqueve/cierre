@@ -139,7 +139,7 @@ Si se filtra el `.env`, además de cambiar la contraseña de la base hay que cam
    UPDATE usuarios SET password = '<el hash generado>', debe_cambiar_password = 1 WHERE username = '<administrador>';
    ```
 3. Las migraciones de la base se corren como indica `docs/DESPLIEGUE.md`. Los eventos de seguridad usan la tabla `auditoria` (migración 002); la asistencia trae la suya (008) y sus pasos propios, en la misma guía.
-4. **Subir los archivos**, incluidas las carpetas `assets/js/`, `api/` y `kiosco/` completas y los `.htaccess`. `scripts/` solo si el respaldo se programa en ese servidor. No hace falta subir `db/`, `docs/`, `tests/`, `vendor/` ni `.env.example`.
+4. **Subir los archivos**, incluidas las carpetas `assets/js/`, `api/` y `kiosco/` completas y los `.htaccess`. `scripts/` solo si el respaldo se programa en ese servidor. No hace falta subir `db/`, `docs/`, `tests/`, `tablet-android/`, `vendor/` ni `.env.example`.
 5. En el `.env` de producción **no definas `APP_DEBUG`** (o dejalo en `0`).
 6. **Verificá los encabezados**: `curl -sI https://tu-sitio/index.php` tiene que mostrar `Content-Security-Policy` con `script-src 'self'`, `X-Frame-Options: DENY` y, por HTTPS, `Strict-Transport-Security`. Y `curl -sI http://tu-sitio/index.php` tiene que responder `301` hacia `https`.
 7. **Probá por rol** (administrador, supervisor, solo liquidaciones): ingresar, cargar un cobro, abrir un recibo de jornales (el PDF se descarga), cambiar de mes en el historial y entrar a una pantalla que no corresponde (tiene que volver al inicio con el aviso). Con la consola del navegador abierta no debería aparecer ningún error de política de contenido.
