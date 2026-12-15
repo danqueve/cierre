@@ -11,8 +11,8 @@ Procedimiento para subir el sistema y correr las migraciones sin sorpresas. Todo
    Conviene averiguar también el juego de caracteres de las tablas (`SELECT table_name, table_collation FROM information_schema.tables WHERE table_schema = DATABASE();`). Las migraciones funcionan con tablas `utf8mb3` y `utf8mb4`.
 2. **Ensayo en una copia (recomendado, 10 minutos)**: exportá la base, importala en una base nueva del mismo servidor (por ejemplo `..._ensayo`) y corrí ahí las migraciones 000 a 004 desde phpMyAdmin. Prueba el motor y los cotejamientos reales sin tocar la base en uso. Después borrá la copia.
 3. **Respaldo completo** (ver `docs/RESPALDOS.md`): con `scripts/respaldar_base.php` o con phpMyAdmin → Exportar → SQL. Guardarlo fuera del servidor.
-4. **No subir al servidor**: `.env` propio de desarrollo, `vendor/`, `tests/`, `db/` y `docs/`. `composer install` es solo para desarrollo. `scripts/` solo si el respaldo se programa en ese servidor.
-   (El `.htaccess` bloquea igual `vendor/`, `db/`, `docs/`, `scripts/`, `tests/` y los archivos `.env`, `.sql`, `.md`, pero lo mejor es que no estén.)
+4. **No subir al servidor**: `.env` propio de desarrollo, `vendor/`, `tests/`, `db/`, `docs/` y `tablet-android/`. `composer install` es solo para desarrollo. `scripts/` solo si el respaldo se programa en ese servidor.
+   (El `.htaccess` bloquea igual `vendor/`, `db/`, `docs/`, `scripts/`, `tests/`, `tablet-android/` y los archivos `.env`, `.sql`, `.md`, pero lo mejor es que no estén.)
 5. **Cuentas con contraseña MD5**: ya no pueden ingresar. Seguí el paso 2 de *Cómo subirlo a producción* en `docs/SEGURIDAD.md` antes de subir el código.
 
 ## Orden
@@ -54,7 +54,7 @@ Subirlo no cambia la forma de trabajar: hasta que alguien tenga PIN y fiche, los
 1. Correr `db/verificaciones/migraciones.sql`: 000 a 007 tienen que decir COMPLETA y la 008, SIN APLICAR.
 2. **El sitio tiene que abrir por HTTPS.** Sin HTTPS la clave de la tablet viaja sin cifrar y la pantalla no abre cuando se corta internet. El `.htaccess` manda de `http` a `https`; si la tablet se había activado por `http`, hay que activarla de nuevo.
 3. Respaldo completo (`docs/RESPALDOS.md`).
-4. Una tablet (o un celular viejo) con Chrome o un navegador de kiosco como Fully Kiosk Browser, con cargador y wifi.
+4. Una tablet (o un celular viejo) con Chrome, un navegador de kiosco como Fully Kiosk Browser o la app propia de `tablet-android/` (Android 6 o más), con cargador y wifi.
 
 ### Pasos
 
@@ -78,6 +78,7 @@ Subirlo no cambia la forma de trabajar: hasta que alguien tenga PIN y fiche, los
    - En *Asistencia → Ajustes*, **Activar una tablet**: ponerle nombre y copiar el enlace (se muestra una sola vez).
    - Abrirlo en la tablet. Tiene que quedar la pantalla del reloj con *En línea*.
    - Agregarla a la pantalla principal (o configurar esa dirección en Fully Kiosk) y **fijar la pantalla**, para que no se pueda salir ni cambiar la hora.
+   - **O con la app de `tablet-android/`**: el enlace va en `tablet-android/activacion.local` en vez de abrirse en la tablet, y `configurar-tablet.sh` la deja como pantalla de inicio a pantalla completa, sin barra de direcciones. Ver `tablet-android/LEEME.md`.
    - Dejar la hora automática y el cargador puestos, y **no borrar los datos del navegador** ni usar modo incógnito: ahí viven la activación y las marcas que todavía no se enviaron.
    - Si para activarla ingresaste a Cierres desde la misma tablet, cerrá la sesión.
 8. **Probar en la tablet:**
